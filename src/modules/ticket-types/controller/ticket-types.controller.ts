@@ -10,6 +10,7 @@ import {
   HttpCode,
   Query,
   ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
 import { PaginationDto } from '@common/dtos/pagination.dto';
 import { CreateTicketTypeUseCase } from '@ticket-types/use-cases/create-ticket-type.usecase';
@@ -20,8 +21,13 @@ import { DeleteTicketTypeUseCase } from '@ticket-types/use-cases/delete-ticket-t
 import { CreateTicketTypeDto } from '@ticket-types/dto/create-ticket-type.dto';
 import { UpdateTicketTypeDto } from '@ticket-types/dto/update-ticket-type.dto';
 import { SwaggerTicketTypeController as Doc } from './ticket-types.swagger';
+import { RolesGuard } from '@common/guards/roles.guard';
+import { Roles } from '@common/decorators/roles.decorator';
+import { UserRole } from '@common/enums/role.enum';
+import { CurrentUser } from '@common/decorators/current-user.decorator';
 
 @Doc.Main()
+@UseGuards(RolesGuard)
 @Controller('ticket-types')
 export class TicketTypesController {
   constructor(
@@ -30,12 +36,17 @@ export class TicketTypesController {
     private readonly findTicketTypeUseCase: FindTicketTypeUseCase,
     private readonly updateTicketTypeUseCase: UpdateTicketTypeUseCase,
     private readonly deleteTicketTypeUseCase: DeleteTicketTypeUseCase,
-  ) {}
+  ) { }
 
   @Doc.Create()
+  @Roles({ deny: [UserRole.USER] })
   @Post()
-  create(@Body() createTicketTypeDto: CreateTicketTypeDto) {
-    return this.createTicketTypeUseCase.execute(createTicketTypeDto);
+  create(
+    @Body() createTicketTypeDto: CreateTicketTypeDto,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: UserRole,
+  ) {
+    return this.createTicketTypeUseCase.execute(createTicketTypeDto, userId, role);
   }
 
   @Doc.FindAll()
@@ -51,18 +62,26 @@ export class TicketTypesController {
   }
 
   @Doc.Update()
+  @Roles({ deny: [UserRole.USER] })
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateTicketTypeDto: UpdateTicketTypeDto,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: UserRole,
   ) {
-    return this.updateTicketTypeUseCase.execute(id, updateTicketTypeDto);
+    return this.updateTicketTypeUseCase.execute(id, updateTicketTypeDto, userId, role);
   }
 
   @Doc.Delete()
+  @Roles({ deny: [UserRole.USER] })
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.deleteTicketTypeUseCase.execute(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: UserRole,
+  ) {
+    return this.deleteTicketTypeUseCase.execute(id, userId, role);
   }
 }

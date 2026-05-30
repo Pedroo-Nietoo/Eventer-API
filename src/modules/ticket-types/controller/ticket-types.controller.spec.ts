@@ -5,6 +5,7 @@ import { DeleteTicketTypeUseCase } from '@ticket-types/use-cases/delete-ticket-t
 import { FindTicketTypeUseCase } from '@ticket-types/use-cases/find-ticket-type.usecase';
 import { ListTicketTypesUseCase } from '@ticket-types/use-cases/list-ticket-types.usecase';
 import { UpdateTicketTypeUseCase } from '@ticket-types/use-cases/update-ticket-type.usecase';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('TicketTypesController', () => {
   let controller: TicketTypesController;
@@ -49,15 +50,17 @@ describe('TicketTypesController', () => {
   });
 
   describe('create', () => {
-    it('deve chamar CreateTicketTypeUseCase.execute com o DTO', async () => {
+    it('deve chamar CreateTicketTypeUseCase.execute com o DTO e usuário logado', async () => {
       const dto: any = { name: 'VIP', totalQuantity: 100, price: 250, eventId: 'event-uuid' };
       const expectedResult: any = { id: 'type-uuid', name: 'VIP' };
+      const userId = 'user-1';
+      const role = UserRole.EVENT_CREATOR;
 
       mockCreateTicketTypeUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.create(dto);
+      const result = await controller.create(dto, userId, role);
 
-      expect(createTicketTypeUseCase.execute).toHaveBeenCalledWith(dto);
+      expect(createTicketTypeUseCase.execute).toHaveBeenCalledWith(dto, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
@@ -91,29 +94,33 @@ describe('TicketTypesController', () => {
   });
 
   describe('update', () => {
-    it('deve chamar UpdateTicketTypeUseCase.execute com o ID e o DTO', async () => {
+    it('deve chamar UpdateTicketTypeUseCase.execute com o ID, DTO e usuário logado', async () => {
       const id = 'type-uuid-123';
       const dto: any = { price: 300 };
       const expectedResult: any = { id, price: 300 };
+      const userId = 'user-1';
+      const role = UserRole.ADMIN;
 
       mockUpdateTicketTypeUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.update(id, dto);
+      const result = await controller.update(id, dto, userId, role);
 
-      expect(updateTicketTypeUseCase.execute).toHaveBeenCalledWith(id, dto);
+      expect(updateTicketTypeUseCase.execute).toHaveBeenCalledWith(id, dto, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('remove', () => {
-    it('deve chamar DeleteTicketTypeUseCase.execute com o ID', async () => {
+    it('deve chamar DeleteTicketTypeUseCase.execute com o ID e usuário logado', async () => {
       const id = 'type-uuid-123';
+      const userId = 'user-1';
+      const role = UserRole.EVENT_CREATOR;
 
       mockDeleteTicketTypeUseCase.execute.mockResolvedValue(undefined);
 
-      const result = await controller.remove(id);
+      const result = await controller.remove(id, userId, role);
 
-      expect(deleteTicketTypeUseCase.execute).toHaveBeenCalledWith(id);
+      expect(deleteTicketTypeUseCase.execute).toHaveBeenCalledWith(id, userId, role);
       expect(result).toBeUndefined();
     });
   });

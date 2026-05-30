@@ -3,13 +3,15 @@ import { CreateTicketTypeUseCase } from './create-ticket-type.usecase';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { TicketTypeMapper } from '@ticket-types/mappers/ticket-type.mapper';
 import { CreateTicketTypeDto } from '@ticket-types/dto/create-ticket-type.dto';
-import { Logger, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Logger, NotFoundException, InternalServerErrorException, ForbiddenException } from '@nestjs/common';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('CreateTicketTypeUseCase', () => {
  let useCase: CreateTicketTypeUseCase;
 
- const mockTicketTypesRepository = { create: jest.fn(), save: jest.fn() };
+ const mockManager = { findOne: jest.fn() };
+ const mockTicketTypesRepository = { create: jest.fn(), save: jest.fn(), manager: mockManager };
  const mockCacheService = { delByPattern: jest.fn() };
 
  beforeEach(async () => {
@@ -29,33 +31,52 @@ describe('CreateTicketTypeUseCase', () => {
 
  const mockDto: CreateTicketTypeDto = { name: 'VIP', price: 250, totalQuantity: 100, eventId: '123' };
  const mockEntity = { ...mockDto, id: 't-1' };
+ const mockEvent = { id: '123', organizerId: 'user-1' };
 
- it('deve criar, invalidar cache e retornar a entidade', async () => {
+ it('deve criar, invalidar cache e retornar a entidade quando o usuário é o dono do evento', async () => {
+  mockManager.findOne.mockResolvedValueOnce(mockEvent);
   mockTicketTypesRepository.create.mockReturnValue(mockEntity);
   mockTicketTypesRepository.save.mockResolvedValueOnce(mockEntity);
   jest.spyOn(TicketTypeMapper, 'toResponse').mockReturnValue(mockEntity as any);
 
-  const result = await useCase.execute(mockDto);
+  const result = await useCase.execute(mockDto, 'user-1', UserRole.EVENT_CREATOR);
 
   expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:list:*');
   expect(result.id).toBe('t-1');
  });
 
- it('deve lançar NotFoundException se o evento não existir (23503)', async () => {
+ it('deve criar com sucesso se o usuário não for dono do evento, mas for ADMIN', async () => {
+  mockManager.findOne.mockResolvedValueOnce(mockEvent);
   mockTicketTypesRepository.create.mockReturnValue(mockEntity);
-  mockTicketTypesRepository.save.mockRejectedValueOnce({ code: '23503' });
+  mockTicketTypesRepository.save.mockResolvedValueOnce(mockEntity);
+  jest.spyOn(TicketTypeMapper, 'toResponse').mockReturnValue(mockEntity as any);
 
-  await expect(useCase.execute(mockDto)).rejects.toThrow(NotFoundException);
+  const result = await useCase.execute(mockDto, 'outrouser', UserRole.ADMIN);
+
+  expect(result.id).toBe('t-1');
  });
 
- it('deve lançar erro genérico e usar o fallback se dbError não tiver message ou stack', async () => {
-  mockTicketTypesRepository.create.mockReturnValue(mockEntity);
+ it('deve lançar ForbiddenException se o usuário não for dono e não for ADMIN', async () => {
+  mockManager.findOne.mockResolvedValueOnce(mockEvent);
 
+  await expect(useCase.execute(mockDto, 'outrouser', UserRole.EVENT_CREATOR)).rejects.toThrow(ForbiddenException);
+  expect(mockTicketTypesRepository.create).not.toHaveBeenCalled();
+ });
+
+ it('deve lançar NotFoundException se o evento não existir', async () => {
+  mockManager.findOne.mockResolvedValueOnce(null);
+
+  await expect(useCase.execute(mockDto, 'user-1', UserRole.EVENT_CREATOR)).rejects.toThrow(NotFoundException);
+ });
+
+ it('deve lançar erro genérico ao falhar a persistência no banco', async () => {
+  mockManager.findOne.mockResolvedValueOnce(mockEvent);
+  mockTicketTypesRepository.create.mockReturnValue(mockEntity);
   mockTicketTypesRepository.save.mockRejectedValueOnce({});
 
   const loggerSpy = jest.spyOn(Logger.prototype, 'error');
 
-  await expect(useCase.execute(mockDto)).rejects.toThrow(InternalServerErrorException);
+  await expect(useCase.execute(mockDto, 'user-1', UserRole.EVENT_CREATOR)).rejects.toThrow(InternalServerErrorException);
 
   expect(loggerSpy).toHaveBeenCalledWith('Erro ao criar tipo de ingresso: Erro desconhecido', 'Sem stack trace');
  });

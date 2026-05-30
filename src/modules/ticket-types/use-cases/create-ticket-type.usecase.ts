@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -10,6 +11,8 @@ import { CreateTicketTypeDto } from '@ticket-types/dto/create-ticket-type.dto';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { Event } from '@events/entities/event.entity';
+import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class CreateTicketTypeUseCase {
@@ -18,9 +21,25 @@ export class CreateTicketTypeUseCase {
   constructor(
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) {}
+  ) { }
 
-  async execute(dto: CreateTicketTypeDto): Promise<TicketTypeResponseDto> {
+  async execute(
+    dto: CreateTicketTypeDto,
+    userId: string,
+    userRole: UserRole,
+  ): Promise<TicketTypeResponseDto> {
+    const event = await this.ticketTypesRepository.manager.findOne(Event, {
+      where: { id: dto.eventId },
+    });
+
+    if (!event) {
+      throw new NotFoundException('O evento informado não existe na base de dados.');
+    }
+
+    if (event.organizerId !== userId && userRole !== UserRole.ADMIN) {
+      throw new ForbiddenException('Você não tem permissão para criar lotes neste evento.');
+    }
+
     const ticketType = this.ticketTypesRepository.create({
       ...dto,
       availableQuantity: dto.totalQuantity,
@@ -29,19 +48,10 @@ export class CreateTicketTypeUseCase {
 
     try {
       const saved = await this.ticketTypesRepository.save(ticketType);
-
       await this.cacheService.delByPattern('ticket-types:list:*');
-
       return TicketTypeMapper.toResponse(saved);
     } catch (error: unknown) {
       const dbError = error as DatabaseError;
-
-      if (dbError.code === '23503') {
-        throw new NotFoundException(
-          'O evento informado não existe na base de dados.',
-        );
-      }
-
       const message = dbError.message || 'Erro desconhecido';
       const stack = dbError.stack || 'Sem stack trace';
 
