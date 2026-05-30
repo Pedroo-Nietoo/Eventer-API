@@ -8,9 +8,6 @@ export class UserMapper {
       username: user.username,
       email: user.email,
       profilePicture: user.profilePicture,
-      role: user.role,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
     };
   }
 

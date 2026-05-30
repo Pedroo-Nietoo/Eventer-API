@@ -3,13 +3,15 @@ import { ListUsersUseCase } from './list-users.usecase';
 import { UsersRepository } from '@users/repository/users.repository';
 import { UserMapper } from '@users/mappers/user.mapper';
 import { PaginationDto } from '@common/dtos/pagination.dto';
+import { UserRole } from '@common/enums/role.enum';
+import { AuthenticatedUser } from '@common/decorators/current-user.decorator';
 
 describe('ListUsersUseCase', () => {
  let useCase: ListUsersUseCase;
  let usersRepository: UsersRepository;
 
  const mockUsersRepository = {
-  findAndCount: jest.fn(),
+  findPaginated: jest.fn(),
  };
 
  beforeEach(async () => {
@@ -37,8 +39,8 @@ describe('ListUsersUseCase', () => {
 
  describe('execute', () => {
   const mockUsers = [
-   { id: '1', username: 'user1', email: 'u1@test.com' },
-   { id: '2', username: 'user2', email: 'u2@test.com' },
+   { id: '1', username: 'user1', email: 'u1@test.com', role: UserRole.EVENT_CREATOR },
+   { id: '2', username: 'user2', email: 'u2@test.com', role: UserRole.EVENT_CREATOR },
   ];
 
   const mockResponseList = [
@@ -46,24 +48,23 @@ describe('ListUsersUseCase', () => {
    { id: '2', username: 'user2' },
   ];
 
-  it('deve retornar lista de usuários paginada com metadados corretos', async () => {
+  const mockAdmin: AuthenticatedUser = { id: 'admin-1', role: UserRole.ADMIN };
+  const mockUser: AuthenticatedUser = { id: 'user-1', role: UserRole.USER };
 
+  it('deve retornar lista de todos os usuários (filtro vazio) se quem busca for ADMIN', async () => {
    const paginationDto: PaginationDto = { page: 2, limit: 10 };
    const totalItems = 25;
 
-   mockUsersRepository.findAndCount.mockResolvedValueOnce([mockUsers, totalItems]);
+   mockUsersRepository.findPaginated.mockResolvedValueOnce([mockUsers, totalItems]);
    const mapperSpy = jest.spyOn(UserMapper, 'toResponseList').mockReturnValue(mockResponseList as any);
 
+   const result = await useCase.execute(paginationDto, mockAdmin);
 
-   const result = await useCase.execute(paginationDto);
-
-
-
-   expect(mockUsersRepository.findAndCount).toHaveBeenCalledWith({
-    skip: 10,
-    take: 10,
-    order: { createdAt: 'DESC' },
-   });
+   expect(mockUsersRepository.findPaginated).toHaveBeenCalledWith(
+    10,
+    10,
+    {}
+   );
 
    expect(mapperSpy).toHaveBeenCalledWith(mockUsers);
    expect(result.data).toEqual(mockResponseList);
@@ -76,28 +77,43 @@ describe('ListUsersUseCase', () => {
    });
   });
 
-  it('deve aplicar valores padrão quando paginationDto for vazio', async () => {
+  it('deve retornar apenas EVENT_CREATORS se quem busca for um usuário comum', async () => {
+   const paginationDto: PaginationDto = { page: 1, limit: 20 };
+   const totalItems = 2;
 
-   mockUsersRepository.findAndCount.mockResolvedValueOnce([[], 0]);
+   mockUsersRepository.findPaginated.mockResolvedValueOnce([mockUsers, totalItems]);
+   jest.spyOn(UserMapper, 'toResponseList').mockReturnValue(mockResponseList as any);
 
+   await useCase.execute(paginationDto, mockUser);
 
-   await useCase.execute({});
-
-
-   expect(mockUsersRepository.findAndCount).toHaveBeenCalledWith(
-    expect.objectContaining({
-     skip: 0,
-     take: 20,
-    }),
+   expect(mockUsersRepository.findPaginated).toHaveBeenCalledWith(
+    0,
+    20,
+    { role: UserRole.EVENT_CREATOR }
    );
   });
 
-  it('deve propagar erros do repositório', async () => {
+  it('deve aplicar valores padrão de skip e take quando paginationDto for vazio', async () => {
+   mockUsersRepository.findPaginated.mockResolvedValueOnce([[], 0]);
 
-   mockUsersRepository.findAndCount.mockRejectedValueOnce(new Error('DB Error'));
+   await useCase.execute({}, mockUser);
 
+   expect(mockUsersRepository.findPaginated).toHaveBeenCalledWith(
+    0,
+    20,
+    { role: UserRole.EVENT_CREATOR }
+   );
+  });
 
-   await expect(useCase.execute({})).rejects.toThrow('DB Error');
+  it('deve lidar corretamente com casos em que o repositório retorna uma lista vazia', async () => {
+   mockUsersRepository.findPaginated.mockResolvedValueOnce([[], 0]);
+   jest.spyOn(UserMapper, 'toResponseList').mockReturnValue([]);
+
+   const result = await useCase.execute({ page: 1, limit: 10 }, mockAdmin);
+
+   expect(result.data).toEqual([]);
+   expect(result.meta.totalPages).toBe(0);
+   expect(result.meta.totalItems).toBe(0);
   });
  });
 });

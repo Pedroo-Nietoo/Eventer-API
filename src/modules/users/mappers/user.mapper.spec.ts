@@ -27,9 +27,6 @@ describe('UserMapper', () => {
     username: 'pedronieto',
     email: 'pedro@test.com',
     profilePicture: 'https://cdn.eventerapi.com/users/foto.jpg',
-    role: UserRole.USER,
-    createdAt: baseDate,
-    updatedAt: baseDate,
    });
 
 

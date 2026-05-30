@@ -13,13 +13,4 @@ export class UserResponseDto {
 
   @ApiProperty({ example: 'https://avatar.com/user.png', nullable: true })
   profilePicture: string;
-
-  @ApiProperty({ enum: UserRole })
-  role: UserRole;
-
-  @ApiProperty()
-  createdAt: Date;
-
-  @ApiProperty()
-  updatedAt: Date;
 }

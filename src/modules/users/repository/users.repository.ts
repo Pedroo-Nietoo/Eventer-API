@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, FindOptionsWhere } from 'typeorm';
 
 import { BaseRepository } from '@common/repository/base.repository';
 import { User } from '@users/entities/user.entity';
@@ -20,5 +20,20 @@ export class UsersRepository extends BaseRepository<User> {
       .addSelect('user.password')
       .where('user.email = :email', { email })
       .getOne();
+  }
+
+  async findPaginated(
+    skip: number,
+    take: number,
+    whereOptions?: FindOptionsWhere<User>,
+  ): Promise<[User[], number]> {
+    return this.usersRepo.findAndCount({
+      where: whereOptions,
+      skip,
+      take,
+      order: {
+        createdAt: 'DESC',
+      },
+    });
   }
 }

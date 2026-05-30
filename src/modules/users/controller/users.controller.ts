@@ -25,6 +25,7 @@ import { SwaggerUserController as Doc } from './users.swagger';
 import { Roles } from '@common/decorators/roles.decorator';
 import { UserRole } from '@common/enums/role.enum';
 import { RolesGuard } from '@common/guards/roles.guard';
+import { CurrentUser, type AuthenticatedUser } from '@common/decorators/current-user.decorator';
 
 @Doc.Main()
 @UseGuards(RolesGuard)
@@ -46,31 +47,41 @@ export class UsersController {
   }
 
   @Doc.FindAll()
-  @Roles({ deny: [UserRole.USER, UserRole.EVENT_CREATOR] })
   @Get()
-  findAll(@Query() paginationDto: PaginationDto) {
-    return this.listUsersUseCase.execute(paginationDto);
+  findAll(
+    @Query() paginationDto: PaginationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.listUsersUseCase.execute(paginationDto, user);
   }
 
   @Doc.FindOne()
-  @Roles({ allow: [UserRole.ADMIN] })
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.findUserUseCase.execute(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.findUserUseCase.execute(id, user);
   }
 
   @Doc.Update()
   @Patch(':id')
-  @Roles({ allow: [UserRole.ADMIN] })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
-    return this.updateUserUseCase.execute(id, dto);
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.updateUserUseCase.execute(id, dto, user);
   }
 
+  //todo verificar porquê users com DeletedAt preenchido ainda estão presentes no sistema
   @Doc.Delete()
-  @Roles({ allow: [UserRole.ADMIN] })
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.deleteUserUseCase.execute(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.deleteUserUseCase.execute(id, user);
   }
 }

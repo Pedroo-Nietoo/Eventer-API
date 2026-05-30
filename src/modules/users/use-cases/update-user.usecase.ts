@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UpdateUserDto } from '@users/dto/update-user.dto';
@@ -12,14 +13,24 @@ import { UserMapper } from '@users/mappers/user.mapper';
 import { UserResponseDto } from '@users/dto/user-response.dto';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { User } from '@users/entities/user.entity';
+import { AuthenticatedUser } from '@common/decorators/current-user.decorator';
+import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class UpdateUserUseCase {
   private readonly logger = new Logger(UpdateUserUseCase.name);
 
-  constructor(private readonly usersRepository: UsersRepository) {}
+  constructor(private readonly usersRepository: UsersRepository) { }
 
-  async execute(id: string, dto: UpdateUserDto): Promise<UserResponseDto> {
+  async execute(
+    id: string,
+    dto: UpdateUserDto,
+    currentUser: AuthenticatedUser,
+  ): Promise<UserResponseDto> {
+    if (currentUser.role !== UserRole.ADMIN && currentUser.id !== id) {
+      throw new ForbiddenException('Você não tem permissão para alterar este perfil.');
+    }
+
     const user = await this.getUserOrThrow(id);
 
     if (this.isDtoEmpty(dto)) {

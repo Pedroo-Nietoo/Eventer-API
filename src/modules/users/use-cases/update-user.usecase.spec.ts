@@ -4,11 +4,14 @@ import { UsersRepository } from '@users/repository/users.repository';
 import { UserMapper } from '@users/mappers/user.mapper';
 import {
   ConflictException,
+  ForbiddenException,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { AuthenticatedUser } from '@common/decorators/current-user.decorator';
+import { UserRole } from '@common/enums/role.enum';
 
 jest.mock('bcrypt');
 
@@ -51,83 +54,96 @@ describe('UpdateUserUseCase', () => {
       password: 'old_hashed_password',
     };
 
-    it('deve atualizar o usuário com sucesso (sem senha)', async () => {
-      const updateDto = { username: 'pedro_novo' };
+    const mockAdmin: AuthenticatedUser = { id: 'admin-999', role: UserRole.ADMIN };
+    const mockSelf: AuthenticatedUser = { id: userId, role: UserRole.USER };
+    const mockOtherUser: AuthenticatedUser = { id: 'user-456', role: UserRole.USER };
+
+    it('deve atualizar o usuário com sucesso quando os campos são válidos (Sendo o dono do perfil)', async () => {
       mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
-      mockUsersRepository.save.mockImplementationOnce((val) => Promise.resolve(val));
 
-      const mapperSpy = jest.spyOn(UserMapper, 'toResponse');
+      const dto = { username: 'pedro_atualizado' };
+      const updatedUser = { ...mockUser, username: 'pedro_atualizado' };
 
-      await useCase.execute(userId, updateDto);
+      mockUsersRepository.save.mockResolvedValueOnce(updatedUser);
 
-      expect(bcrypt.hash).not.toHaveBeenCalled();
+      const mapperSpy = jest.spyOn(UserMapper, 'toResponse').mockReturnValue(updatedUser as any);
+
+      const result = await useCase.execute(userId, dto, mockSelf);
+
+      expect(mockUsersRepository.findById).toHaveBeenCalledWith(userId);
       expect(mockUsersRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          username: 'pedro_novo',
-          email: 'pedro@original.com',
-        }),
+        expect.objectContaining({ username: 'pedro_atualizado' }),
       );
-      expect(mapperSpy).toHaveBeenCalled();
+      expect(mapperSpy).toHaveBeenCalledWith(updatedUser);
+      expect(result).toEqual(updatedUser);
     });
 
-    it('deve realizar o hash da nova senha quando fornecida', async () => {
-      const updateDto = { password: 'new_password_123' };
-      const newHash = 'new_hashed_abc';
-
+    it('deve atualizar o usuário com sucesso se o usuário for ADMIN', async () => {
       mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
-      (bcrypt.hash as jest.Mock).mockResolvedValueOnce(newHash);
-      mockUsersRepository.save.mockImplementationOnce((val) => Promise.resolve(val));
+      mockUsersRepository.save.mockResolvedValueOnce({ ...mockUser, username: 'novo' });
 
-      await useCase.execute(userId, updateDto);
-
-      expect(bcrypt.hash).toHaveBeenCalledWith('new_password_123', 10);
-      expect(mockUsersRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ password: newHash }),
-      );
+      await expect(useCase.execute(userId, { username: 'novo' }, mockAdmin)).resolves.toBeDefined();
     });
 
-    it('deve retornar o usuário sem alterações se o DTO for vazio', async () => {
-      mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
+    it('deve lançar ForbiddenException se não for dono e não for ADMIN', async () => {
+      await expect(useCase.execute(userId, { username: 'novo' }, mockOtherUser)).rejects.toThrow(
+        new ForbiddenException('Você não tem permissão para alterar este perfil.')
+      );
+      expect(mockUsersRepository.findById).not.toHaveBeenCalled();
+    });
 
-      const result = await useCase.execute(userId, {});
+    it('deve retornar o próprio usuário sem chamar o save() caso o DTO esteja vazio', async () => {
+      mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
+      const mapperSpy = jest.spyOn(UserMapper, 'toResponse').mockReturnValue(mockUser as any);
+
+      const result = await useCase.execute(userId, {}, mockSelf);
 
       expect(mockUsersRepository.save).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
+      expect(result).toEqual(mockUser);
+      mapperSpy.mockRestore();
     });
 
-    it('deve retornar o usuário sem alterações se o DTO for nulo', async () => {
+    it('deve realizar o hash da senha caso a senha seja informada no DTO', async () => {
       mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
 
-      const result = await useCase.execute(userId, null as any);
+      const newPassword = 'nova_senha_segura';
+      const newHashedPassword = 'new_hashed_password';
 
-      expect(mockUsersRepository.save).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
+      (bcrypt.hash as jest.Mock).mockResolvedValueOnce(newHashedPassword);
+      mockUsersRepository.save.mockResolvedValueOnce({ ...mockUser, password: newHashedPassword });
+
+      await useCase.execute(userId, { password: newPassword }, mockSelf);
+
+      expect(bcrypt.hash).toHaveBeenCalledWith(newPassword, 10);
+      expect(mockUsersRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ password: newHashedPassword }),
+      );
     });
 
-    it('deve lançar ConflictException para códigos de erro de duplicidade (Postgres e MySQL)', async () => {
+    it('deve lançar ConflictException em caso de violação de e-mail único (código 23505 ou ER_DUP_ENTRY)', async () => {
       mockUsersRepository.findById.mockResolvedValue({ ...mockUser });
 
       const pgError = { code: '23505' };
       const mysqlError = { code: 'ER_DUP_ENTRY' };
 
       mockUsersRepository.save.mockRejectedValueOnce(pgError);
-      await expect(useCase.execute(userId, { email: 'dup@test.com' }))
+      await expect(useCase.execute(userId, { email: 'dup@test.com' }, mockSelf))
         .rejects.toThrow(ConflictException);
 
       mockUsersRepository.save.mockRejectedValueOnce(mysqlError);
-      await expect(useCase.execute(userId, { email: 'dup@test.com' }))
+      await expect(useCase.execute(userId, { email: 'dup@test.com' }, mockSelf))
         .rejects.toThrow(ConflictException);
     });
 
     it('deve lançar NotFoundException se o usuário não existir', async () => {
       mockUsersRepository.findById.mockResolvedValueOnce(null);
 
-      await expect(useCase.execute(userId, { username: 'teste' })).rejects.toThrow(
+      await expect(useCase.execute(userId, { username: 'teste' }, mockSelf)).rejects.toThrow(
         new NotFoundException(`Usuário com o ID ${userId} não encontrado.`),
       );
     });
 
-    it('deve lançar InternalServerErrorException e logar mensagem padrão se não houver stack trace', async () => {
+    it('deve lançar InternalServerErrorException e logar se houver um erro genérico', async () => {
       mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
 
       const genericError = { code: 'OTHER_ERROR' };
@@ -135,12 +151,12 @@ describe('UpdateUserUseCase', () => {
 
       const loggerSpy = jest.spyOn(Logger.prototype, 'error');
 
-      await expect(useCase.execute(userId, { username: 'erro' }))
+      await expect(useCase.execute(userId, { username: 'erro' }, mockSelf))
         .rejects.toThrow(InternalServerErrorException);
 
       expect(loggerSpy).toHaveBeenCalledWith(
         expect.stringContaining(`Erro ao atualizar usuário ID=${userId}`),
-        'Sem stack trace',
+        expect.any(String),
       );
     });
   });

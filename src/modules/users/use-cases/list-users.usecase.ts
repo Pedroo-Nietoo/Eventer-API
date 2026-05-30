@@ -4,26 +4,30 @@ import { PaginatedResponse } from '@common/interfaces/paginated-response.interfa
 import { UsersRepository } from '@users/repository/users.repository';
 import { UserResponseDto } from '@users/dto/user-response.dto';
 import { UserMapper } from '@users/mappers/user.mapper';
-import { FindOptionsOrder } from 'typeorm';
+import { AuthenticatedUser } from '@common/decorators/current-user.decorator';
+import { UserRole } from '@common/enums/role.enum';
+import { FindOptionsWhere } from 'typeorm';
 import { User } from '@users/entities/user.entity';
 
 @Injectable()
 export class ListUsersUseCase {
-  constructor(private readonly usersRepository: UsersRepository) {}
+  constructor(private readonly usersRepository: UsersRepository) { }
 
   async execute(
     paginationDto: PaginationDto,
+    currentUser: AuthenticatedUser,
   ): Promise<PaginatedResponse<UserResponseDto>> {
     const { page = 1, limit = 20 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const order: FindOptionsOrder<User> = { createdAt: 'DESC' };
+    const whereOptions: FindOptionsWhere<User> =
+      currentUser.role === UserRole.ADMIN ? {} : { role: UserRole.EVENT_CREATOR };
 
-    const [users, total] = await this.usersRepository.findAndCount({
+    const [users, total] = await this.usersRepository.findPaginated(
       skip,
-      take: limit,
-      order,
-    });
+      limit,
+      whereOptions,
+    );
 
     return {
       data: UserMapper.toResponseList(users),

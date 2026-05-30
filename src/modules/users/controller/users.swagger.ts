@@ -48,20 +48,20 @@ export const SwaggerUserController = {
       ApiExtraModels(UserResponseDto),
       ApiOperation({
         summary: 'Lista usuários paginados',
-        description: 'Retorna uma lista de usuários e metadados de paginação.',
+        description: 'Retorna uma lista de usuários. Usuários comuns e Criadores receberão apenas perfis de EVENT_CREATORS. Administradores receberão todos.',
       }),
       ApiQuery({
         name: 'page',
         type: Number,
         required: false,
-        description: 'Número da página (padrão: 1)',
+        description: 'Página atual',
         example: 1,
       }),
       ApiQuery({
         name: 'limit',
         type: Number,
         required: false,
-        description: 'Itens por página (padrão: 20)',
+        description: 'Itens por página',
         example: 20,
       }),
       ApiOkResponse({
@@ -88,29 +88,21 @@ export const SwaggerUserController = {
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
       }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
-      }),
-      ApiInternalServerErrorResponse({
-        description: 'Erro interno do servidor.',
-      }),
     ),
 
   FindOne: () =>
     applyDecorators(
-      ApiOperation({ summary: 'Busca um usuário por ID específico' }),
-      ApiOkResponse({ type: UserResponseDto }),
-      ApiNotFoundResponse({
-        description: 'Usuário não encontrado no banco de dados.',
+      ApiOperation({
+        summary: 'Busca o perfil de um usuário pelo ID',
+        description: 'Permite buscar o perfil de um EVENT_CREATOR ou o próprio perfil. ADMINs podem buscar o perfil de qualquer usuário.'
       }),
-      ApiBadRequestResponse({
-        description: 'ID enviado não é um UUID válido.',
+      ApiOkResponse({ type: UserResponseDto }),
+      ApiNotFoundResponse({ description: 'Usuário não encontrado.' }),
+      ApiForbiddenResponse({
+        description: 'Acesso negado ao tentar ver perfil de um usuário privado (USER).',
       }),
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
-      }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -133,7 +125,7 @@ export const SwaggerUserController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
+        description: 'Acesso negado. Você só pode atualizar o seu próprio perfil.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -143,7 +135,7 @@ export const SwaggerUserController = {
   Delete: () =>
     applyDecorators(
       ApiOperation({
-        summary: 'Remove um usuário ',
+        summary: 'Remove um usuário',
         description:
           'Marca o usuário como removido no banco de dados sem deletar o registro fisicamente.',
       }),
@@ -153,7 +145,7 @@ export const SwaggerUserController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
+        description: 'Acesso negado. Você só pode excluir o seu próprio perfil.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',

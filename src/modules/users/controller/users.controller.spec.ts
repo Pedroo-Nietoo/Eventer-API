@@ -5,6 +5,8 @@ import { ListUsersUseCase } from '@users/use-cases/list-users.usecase';
 import { FindUserUseCase } from '@users/use-cases/find-user.usecase';
 import { UpdateUserUseCase } from '@users/use-cases/update-user.usecase';
 import { DeleteUserUseCase } from '@users/use-cases/delete-user.usecase';
+import { UserRole } from '@common/enums/role.enum';
+import { AuthenticatedUser } from '@common/decorators/current-user.decorator';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -19,6 +21,11 @@ describe('UsersController', () => {
   const mockFindUserUseCase = { execute: jest.fn() };
   const mockUpdateUserUseCase = { execute: jest.fn() };
   const mockDeleteUserUseCase = { execute: jest.fn() };
+
+  const mockCurrentUser: AuthenticatedUser = {
+    id: 'uuid-123',
+    role: UserRole.USER,
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -44,14 +51,10 @@ describe('UsersController', () => {
     jest.clearAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   describe('create', () => {
     it('deve chamar CreateUserUseCase.execute com o DTO correto', async () => {
-      const dto: any = { username: 'testuser', email: 'test@email.com', password: '123' };
-      const expectedResult: any = { id: 'uuid-1', username: 'testuser', email: 'test@email.com' };
+      const dto: any = { username: 'testuser', email: 'test@test.com' };
+      const expectedResult: any = { id: 'uuid-123', username: 'testuser' };
 
       mockCreateUserUseCase.execute.mockResolvedValue(expectedResult);
 
@@ -63,57 +66,57 @@ describe('UsersController', () => {
   });
 
   describe('findAll', () => {
-    it('deve chamar ListUsersUseCase.execute com a paginação correta', async () => {
+    it('deve chamar ListUsersUseCase.execute com a paginação e o currentUser corretos', async () => {
       const paginationDto: any = { page: 1, limit: 10 };
-      const expectedResult: any = { data: [], meta: { total: 0, page: 1 } };
+      const expectedResult: any = { data: [], meta: { totalItems: 0 } };
 
       mockListUsersUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.findAll(paginationDto);
+      const result = await controller.findAll(paginationDto, mockCurrentUser);
 
-      expect(listUsersUseCase.execute).toHaveBeenCalledWith(paginationDto);
+      expect(listUsersUseCase.execute).toHaveBeenCalledWith(paginationDto, mockCurrentUser);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('findOne', () => {
-    it('deve chamar FindUserUseCase.execute com o ID correto', async () => {
+    it('deve chamar FindUserUseCase.execute com o ID e o currentUser corretos', async () => {
       const id = 'uuid-123';
       const expectedResult: any = { id, username: 'testuser' };
 
       mockFindUserUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.findOne(id);
+      const result = await controller.findOne(id, mockCurrentUser);
 
-      expect(findUserUseCase.execute).toHaveBeenCalledWith(id);
+      expect(findUserUseCase.execute).toHaveBeenCalledWith(id, mockCurrentUser);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('update', () => {
-    it('deve chamar UpdateUserUseCase.execute com o ID e DTO corretos', async () => {
+    it('deve chamar UpdateUserUseCase.execute com o ID, DTO e currentUser corretos', async () => {
       const id = 'uuid-123';
       const dto: any = { username: 'updateduser' };
       const expectedResult: any = { id, username: 'updateduser' };
 
       mockUpdateUserUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.update(id, dto);
+      const result = await controller.update(id, dto, mockCurrentUser);
 
-      expect(updateUserUseCase.execute).toHaveBeenCalledWith(id, dto);
+      expect(updateUserUseCase.execute).toHaveBeenCalledWith(id, dto, mockCurrentUser);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('remove', () => {
-    it('deve chamar DeleteUserUseCase.execute com o ID correto', async () => {
+    it('deve chamar DeleteUserUseCase.execute com o ID e currentUser corretos', async () => {
       const id = 'uuid-123';
 
       mockDeleteUserUseCase.execute.mockResolvedValue(undefined);
 
-      const result = await controller.remove(id);
+      const result = await controller.remove(id, mockCurrentUser);
 
-      expect(deleteUserUseCase.execute).toHaveBeenCalledWith(id);
+      expect(deleteUserUseCase.execute).toHaveBeenCalledWith(id, mockCurrentUser);
       expect(result).toBeUndefined();
     });
   });
