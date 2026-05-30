@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -12,7 +12,7 @@ import { LogoutUseCase } from './use-cases/logout.usecase';
 
 @Module({
   imports: [
-    UsersModule,
+    forwardRef(() => UsersModule),
     RedisModule,
     PassportModule,
     JwtModule.registerAsync({
@@ -32,6 +32,6 @@ import { LogoutUseCase } from './use-cases/logout.usecase';
   ],
   controllers: [AuthController],
   providers: [LocalStrategy, ValidateUserUseCase, LoginUseCase, LogoutUseCase],
-  exports: [JwtModule],
+  exports: [JwtModule, LogoutUseCase],
 })
-export class AuthModule {}
+export class AuthModule { }

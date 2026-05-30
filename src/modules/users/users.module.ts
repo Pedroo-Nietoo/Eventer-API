@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import { UsersController } from './controller/users.controller';
@@ -9,9 +9,13 @@ import { UpdateUserUseCase } from './use-cases/update-user.usecase';
 import { DeleteUserUseCase } from './use-cases/delete-user.usecase';
 import { ListUsersUseCase } from './use-cases/list-users.usecase';
 import { FindUserByEmailUseCase } from './use-cases/find-user-by-email.usecase';
+import { AuthModule } from '@auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User])],
+  imports: [
+    TypeOrmModule.forFeature([User]),
+    forwardRef(() => AuthModule),
+  ],
   controllers: [UsersController],
   providers: [
     UsersRepository,
@@ -24,4 +28,4 @@ import { FindUserByEmailUseCase } from './use-cases/find-user-by-email.usecase';
   ],
   exports: [UsersRepository, FindUserByEmailUseCase],
 })
-export class UsersModule {}
+export class UsersModule { }
