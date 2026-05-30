@@ -47,41 +47,34 @@ export const SwaggerOrderController = {
       ApiBadRequestResponse({
         description: 'Dados de entrada inválidos ou quantidade indisponível.',
       }),
-      ApiNotFoundResponse({ description: 'Tipo de ingresso não encontrado.' }),
+      ApiNotFoundResponse({ description: 'Lote de ingressos não encontrado.' }),
+      ApiUnauthorizedResponse({
+        description: 'Acesso negado. Autenticação necessária.',
+      }),
       ApiInternalServerErrorResponse({
-        description: 'Falha ao comunicar com o gateway de pagamento.',
+        description: 'Erro interno ao processar a compra ou comunicar com Stripe.',
       }),
     ),
 
   Webhook: () =>
     applyDecorators(
       ApiOperation({
-        summary: 'Webhook para eventos do Stripe',
+        summary: 'Webhook do Stripe',
         description:
-          'Rota pública utilizada pelo Stripe para notificar a API sobre o status do pagamento (ex: checkout.session.completed).',
+          'Endpoint público para receber os eventos do Stripe (ex: checkout.session.completed).',
       }),
       ApiCreatedResponse({
-        description: 'Evento recebido e processado com sucesso.',
-        schema: {
-          type: 'object',
-          properties: {
-            received: { type: 'boolean', example: true },
-          },
-        },
+        description: 'Evento processado e encaminhado para a fila com sucesso.',
       }),
       ApiBadRequestResponse({
-        description:
-          'Assinatura do webhook inválida ou ausente (Header stripe-signature).',
+        description: 'Assinatura inválida ou ausente.',
       }),
     ),
 
   FindAll: () =>
     applyDecorators(
       ApiExtraModels(OrderResponseDto),
-      ApiOperation({
-        summary: 'Lista pedidos paginados',
-        description: 'Retorna uma lista de pedidos e metadados de paginação.',
-      }),
+      ApiOperation({ summary: 'Lista pedidos paginados' }),
       ApiQuery({
         name: 'page',
         type: Number,
@@ -97,7 +90,7 @@ export const SwaggerOrderController = {
         example: 20,
       }),
       ApiOkResponse({
-        description: 'Lista recuperada com sucesso.',
+        description: 'Lista recuperada. Administradores veem todos os pedidos, usuários veem apenas os próprios.',
         schema: {
           properties: {
             data: {
@@ -120,9 +113,6 @@ export const SwaggerOrderController = {
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
       }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
-      }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
       }),
@@ -130,14 +120,9 @@ export const SwaggerOrderController = {
 
   FindOne: () =>
     applyDecorators(
-      ApiOperation({ summary: 'Busca um pedido por ID específico' }),
+      ApiOperation({ summary: 'Busca um pedido por ID' }),
       ApiOkResponse({ type: OrderResponseDto }),
-      ApiNotFoundResponse({
-        description: 'Pedido não encontrado no banco de dados.',
-      }),
-      ApiBadRequestResponse({
-        description: 'ID enviado não é um UUID válido.',
-      }),
+      ApiNotFoundResponse({ description: 'Pedido não encontrado.' }),
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
       }),

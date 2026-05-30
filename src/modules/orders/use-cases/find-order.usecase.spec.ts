@@ -96,7 +96,7 @@ describe('FindOrderUseCase', () => {
 
 
    await expect(useCase.execute(orderId, strangerId, UserRole.USER)).rejects.toThrow(
-    new ForbiddenException('Acesso negado a este pedido.')
+    new ForbiddenException('Você não tem permissão para acessar este pedido.')
    );
 
 

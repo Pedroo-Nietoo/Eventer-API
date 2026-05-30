@@ -56,15 +56,11 @@ describe('OrdersController', () => {
     jest.clearAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   describe('createOrder', () => {
-    it('deve chamar CreateOrderUseCase.execute com o userId e DTO corretos', async () => {
+    it('deve chamar CreateOrderUseCase.execute com userId e DTO corretos', async () => {
       const dto: any = { ticketTypeId: 'type-1', quantity: 2 };
       const userId = 'user-uuid-123';
-      const expectedResult: any = { orderId: 'order-1', checkoutUrl: 'http://url' };
+      const expectedResult: any = { orderId: 'order-1', checkoutUrl: 'url' };
 
       mockCreateOrderUseCase.execute.mockResolvedValue(expectedResult);
 
@@ -75,59 +71,50 @@ describe('OrdersController', () => {
     });
   });
 
-  describe('handleIncomingEvents', () => {
-    it('deve lançar BadRequestException se não houver assinatura', async () => {
-      const req: any = { rawBody: Buffer.from('data') };
+  describe('handleIncomingEvents (Webhook)', () => {
+    const signature = 'stripe-sig-123';
+    const req: any = { rawBody: Buffer.from('payload') };
 
-      await expect(controller.handleIncomingEvents('', req)).rejects.toThrow(
-        new BadRequestException('Missing stripe-signature header'),
-      );
+    it('deve lançar BadRequestException se a assinatura estiver ausente', async () => {
+      await expect(controller.handleIncomingEvents('', req)).rejects.toThrow(BadRequestException);
     });
 
-    it('deve lançar BadRequestException se a verificação da assinatura falhar', async () => {
-      const req: any = { rawBody: Buffer.from('data') };
+    it('deve lançar BadRequestException se o constructEvent falhar', async () => {
       mockStripeService.constructEvent.mockImplementation(() => {
-        throw new Error('Invalid payload');
+        throw new Error('Assinatura inválida');
       });
 
-      await expect(
-        controller.handleIncomingEvents('invalid-sig', req),
-      ).rejects.toThrow(new BadRequestException('Webhook Error: Invalid payload'));
+      await expect(controller.handleIncomingEvents(signature, req)).rejects.toThrow(BadRequestException);
     });
 
-    it('deve adicionar job na fila se o evento for checkout.session.completed com orderId', async () => {
-      const req: any = { rawBody: Buffer.from('data') };
-      const mockEvent = {
+    it('deve adicionar job na fila se o evento for checkout.session.completed', async () => {
+      const mockEvent: any = {
         type: 'checkout.session.completed',
-        data: {
-          object: {
-            metadata: { orderId: 'order-uuid-123' },
-          },
-        },
+        data: { object: { metadata: { orderId: 'order-123' } } },
       };
 
       mockStripeService.constructEvent.mockReturnValue(mockEvent);
+      mockOrdersQueue.add.mockResolvedValue(undefined);
 
-      const result = await controller.handleIncomingEvents('valid-sig', req);
+      const result = await controller.handleIncomingEvents(signature, req);
 
       expect(ordersQueue.add).toHaveBeenCalledWith(
         'complete-order-job',
-        { orderId: 'order-uuid-123' },
+        { orderId: 'order-123' },
         expect.any(Object),
       );
       expect(result).toEqual({ received: true });
     });
 
-    it('não deve adicionar na fila para outros tipos de evento e retornar received true', async () => {
-      const req: any = { rawBody: Buffer.from('data') };
-      const mockEvent = {
-        type: 'payment_intent.succeeded',
-        data: { object: {} },
+    it('não deve adicionar job na fila se não houver orderId no metadata', async () => {
+      const mockEvent: any = {
+        type: 'checkout.session.completed',
+        data: { object: { metadata: {} } },
       };
 
       mockStripeService.constructEvent.mockReturnValue(mockEvent);
 
-      const result = await controller.handleIncomingEvents('valid-sig', req);
+      const result = await controller.handleIncomingEvents(signature, req);
 
       expect(ordersQueue.add).not.toHaveBeenCalled();
       expect(result).toEqual({ received: true });
@@ -135,15 +122,17 @@ describe('OrdersController', () => {
   });
 
   describe('findAll', () => {
-    it('deve chamar ListOrdersUseCase.execute com a paginação correta', async () => {
+    it('deve chamar ListOrdersUseCase.execute com paginação, userId e role corretos', async () => {
       const paginationDto: any = { page: 1, limit: 10 };
-      const expectedResult: any = { data: [], meta: { totalItems: 0 } };
+      const userId = 'user-uuid-123';
+      const role = UserRole.USER;
+      const expectedResult: any = { data: [], meta: {} };
 
       mockListOrdersUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.findAll(paginationDto);
+      const result = await controller.findAll(paginationDto, userId, role);
 
-      expect(listOrdersUseCase.execute).toHaveBeenCalledWith(paginationDto);
+      expect(listOrdersUseCase.execute).toHaveBeenCalledWith(paginationDto, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });

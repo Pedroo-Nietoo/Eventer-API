@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, EntityManager } from 'typeorm';
+import { Repository, EntityManager, FindOptionsWhere } from 'typeorm';
 import { BaseRepository } from '@common/repository/base.repository';
 import { OrderStatus } from '@common/enums/order-status.enum';
 import { Order } from '@orders/entities/order.entity';
@@ -46,5 +46,21 @@ export class OrdersRepository extends BaseRepository<Order> {
   ): Promise<void> {
     const repo = manager ? manager.getRepository(Order) : this.ordersRepo;
     await repo.update(orderId, { status });
+  }
+
+  async findPaginated(
+    skip: number,
+    take: number,
+    whereOptions?: FindOptionsWhere<Order>,
+  ): Promise<[Order[], number]> {
+    return this.ordersRepo.findAndCount({
+      where: whereOptions,
+      relations: ['user', 'ticketType', 'ticketType.event'],
+      skip,
+      take,
+      order: {
+        createdAt: 'DESC',
+      },
+    });
   }
 }

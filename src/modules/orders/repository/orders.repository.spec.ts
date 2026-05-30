@@ -9,17 +9,15 @@ describe('OrdersRepository', () => {
  let repository: OrdersRepository;
  let typeormRepo: Repository<Order>;
 
-
  const mockTypeORMRepo = {
   create: jest.fn(),
   save: jest.fn(),
   update: jest.fn(),
   findOne: jest.fn(),
+  findAndCount: jest.fn(),
  };
 
-
  const mockEntityManager = {
-
   getRepository: jest.fn().mockReturnValue(mockTypeORMRepo),
  } as unknown as EntityManager;
 
@@ -47,10 +45,10 @@ describe('OrdersRepository', () => {
  });
 
  describe('createOrder', () => {
-  const orderData = { totalAmount: 100 } as Partial<Order>;
-  const createdOrder = { id: 'order-1', totalAmount: 100 } as unknown as Order;
+  const orderData = { totalPrice: 100 } as Partial<Order>;
+  const createdOrder = { id: 'order-1', totalPrice: 100 } as unknown as Order;
 
-  it('deve criar e salvar um pedido usando o repositório padrão', async () => {
+  it('deve criar e salvar o pedido usando o repositório padrão', async () => {
    mockTypeORMRepo.create.mockReturnValue(createdOrder);
    mockTypeORMRepo.save.mockResolvedValue(createdOrder);
 
@@ -61,12 +59,11 @@ describe('OrdersRepository', () => {
    expect(result).toEqual(createdOrder);
   });
 
-  it('deve criar e salvar um pedido usando o EntityManager (Transação)', async () => {
+  it('deve criar e salvar o pedido usando o EntityManager (Transação)', async () => {
    mockTypeORMRepo.create.mockReturnValue(createdOrder);
    mockTypeORMRepo.save.mockResolvedValue(createdOrder);
 
    const result = await repository.createOrder(orderData, mockEntityManager);
-
 
    expect(mockEntityManager.getRepository).toHaveBeenCalledWith(Order);
    expect(mockTypeORMRepo.create).toHaveBeenCalledWith(orderData);
@@ -77,7 +74,7 @@ describe('OrdersRepository', () => {
 
  describe('updateSessionId', () => {
   const orderId = 'order-123';
-  const sessionId = 'cs_test_abc123';
+  const sessionId = 'sess_xyz';
 
   it('deve atualizar o sessionId usando o repositório padrão', async () => {
    await repository.updateSessionId(orderId, sessionId);
@@ -125,6 +122,47 @@ describe('OrdersRepository', () => {
 
    expect(mockEntityManager.getRepository).toHaveBeenCalledWith(Order);
    expect(mockTypeORMRepo.update).toHaveBeenCalledWith(orderId, { status });
+  });
+ });
+
+ describe('findPaginated', () => {
+  it('deve buscar pedidos paginados com relações e ordenação (sem whereOptions)', async () => {
+   const skip = 0;
+   const take = 10;
+   const mockResult = [[{ id: 'order-1' }], 1] as [Order[], number];
+
+   mockTypeORMRepo.findAndCount.mockResolvedValueOnce(mockResult);
+
+   const result = await repository.findPaginated(skip, take);
+
+   expect(typeormRepo.findAndCount).toHaveBeenCalledWith({
+    where: undefined,
+    relations: ['user', 'ticketType', 'ticketType.event'],
+    skip,
+    take,
+    order: { createdAt: 'DESC' },
+   });
+   expect(result).toEqual(mockResult);
+  });
+
+  it('deve buscar pedidos paginados passando whereOptions corretos', async () => {
+   const skip = 10;
+   const take = 20;
+   const whereOptions = { userId: 'user-123' };
+   const mockResult = [[{ id: 'order-2' }], 1] as [Order[], number];
+
+   mockTypeORMRepo.findAndCount.mockResolvedValueOnce(mockResult);
+
+   const result = await repository.findPaginated(skip, take, whereOptions);
+
+   expect(typeormRepo.findAndCount).toHaveBeenCalledWith({
+    where: whereOptions,
+    relations: ['user', 'ticketType', 'ticketType.event'],
+    skip,
+    take,
+    order: { createdAt: 'DESC' },
+   });
+   expect(result).toEqual(mockResult);
   });
  });
 });

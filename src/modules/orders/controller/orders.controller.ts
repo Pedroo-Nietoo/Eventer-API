@@ -14,13 +14,16 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
+import { Roles } from '@common/decorators/roles.decorator';
 import { PaginationDto } from '@common/dtos/pagination.dto';
 import { StripeService } from '@infra/stripe/stripe.service';
 import { SwaggerOrderController as Doc } from './orders.swagger';
 import { UserRole } from '@common/enums/role.enum';
+import { RolesGuard } from '@common/guards/roles.guard';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { CreateOrderUseCase } from '@orders/use-cases/create-order.usecase';
@@ -34,19 +37,20 @@ import type Stripe from 'stripe';
 import type { StripeRequest } from '@common/interfaces/stripe-request.interface';
 
 @Doc.Main()
+@UseGuards(RolesGuard)
 @Controller('orders')
 export class OrdersController {
   private readonly logger = new Logger(OrdersController.name);
 
   constructor(
+    private readonly stripeService: StripeService,
     private readonly createOrderUseCase: CreateOrderUseCase,
     private readonly findOrderUseCase: FindOrderUseCase,
     private readonly listOrdersUseCase: ListOrdersUseCase,
     private readonly updateOrderUseCase: UpdateOrderUseCase,
     private readonly deleteOrderUseCase: DeleteOrderUseCase,
-    private readonly stripeService: StripeService,
     @InjectQueue('orders-queue') private readonly ordersQueue: Queue,
-  ) {}
+  ) { }
 
   @Doc.Create()
   @Post()
@@ -64,14 +68,16 @@ export class OrdersController {
     @Headers('stripe-signature') signature: string,
     @Req() req: StripeRequest,
   ) {
-    if (!signature)
+    if (!signature) {
       throw new BadRequestException('Missing stripe-signature header');
+    }
 
     let event: Stripe.Event;
+
     try {
       event = this.stripeService.constructEvent(req.rawBody, signature);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
+      const message = err instanceof Error ? err.message : 'Unknown Error';
       this.logger.error(`Webhook signature verification failed: ${message}`);
       throw new BadRequestException(`Webhook Error: ${message}`);
     }
@@ -103,8 +109,12 @@ export class OrdersController {
 
   @Doc.FindAll()
   @Get()
-  findAll(@Query() paginationDto: PaginationDto) {
-    return this.listOrdersUseCase.execute(paginationDto);
+  findAll(
+    @Query() paginationDto: PaginationDto,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: UserRole,
+  ) {
+    return this.listOrdersUseCase.execute(paginationDto, userId, role);
   }
 
   @Doc.FindOne()
@@ -118,6 +128,7 @@ export class OrdersController {
   }
 
   @Doc.Update()
+  @Roles({ allow: [UserRole.ADMIN] })
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -127,6 +138,7 @@ export class OrdersController {
   }
 
   @Doc.Delete()
+  @Roles({ allow: [UserRole.ADMIN] })
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseUUIDPipe) id: string) {

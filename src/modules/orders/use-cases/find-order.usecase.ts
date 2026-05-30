@@ -10,7 +10,7 @@ import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class FindOrderUseCase {
-  constructor(private readonly ordersRepository: OrdersRepository) {}
+  constructor(private readonly ordersRepository: OrdersRepository) { }
 
   async execute(
     id: string,
@@ -22,7 +22,7 @@ export class FindOrderUseCase {
     if (!order) throw new NotFoundException('Pedido não encontrado.');
 
     if (order.userId !== userId && userRole !== UserRole.ADMIN) {
-      throw new ForbiddenException('Acesso negado a este pedido.');
+      throw new ForbiddenException('Você não tem permissão para acessar este pedido.');
     }
 
     return OrderMapper.toResponse(order);
