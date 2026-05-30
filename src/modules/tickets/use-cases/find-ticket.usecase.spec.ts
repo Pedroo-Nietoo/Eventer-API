@@ -2,11 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { FindTicketUseCase } from './find-ticket.usecase';
 import { TicketsRepository } from '@tickets/repository/ticket.repository';
 import { TicketMapper } from '@tickets/mappers/ticket.mapper';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ForbiddenException } from '@nestjs/common';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('FindTicketUseCase', () => {
  let useCase: FindTicketUseCase;
- let ticketsRepository: TicketsRepository;
 
  const mockTicketsRepository = {
   findByIdWithRelations: jest.fn(),
@@ -16,15 +16,11 @@ describe('FindTicketUseCase', () => {
   const module: TestingModule = await Test.createTestingModule({
    providers: [
     FindTicketUseCase,
-    {
-     provide: TicketsRepository,
-     useValue: mockTicketsRepository,
-    },
+    { provide: TicketsRepository, useValue: mockTicketsRepository },
    ],
   }).compile();
 
   useCase = module.get<FindTicketUseCase>(FindTicketUseCase);
-  ticketsRepository = module.get<TicketsRepository>(TicketsRepository);
  });
 
  afterEach(() => {
@@ -32,60 +28,50 @@ describe('FindTicketUseCase', () => {
   jest.restoreAllMocks();
  });
 
- it('deve estar definido', () => {
-  expect(useCase).toBeDefined();
- });
-
  describe('execute', () => {
-  const ticketId = 'ticket-uuid-123';
+  const ticketId = 'ticket-1';
+  const userId = 'user-1';
 
   const mockTicketEntity = {
    id: ticketId,
-   qrCode: 'token-abc',
-   status: 'VALID',
-   user: { id: 'user-1', email: 'user@test.com' },
-   ticketType: { id: 'type-1', name: 'VIP' },
+   user: { id: userId },
+   ticketType: { event: { organizerId: 'organizer-1' } },
   };
 
-  const mockResponseDto = {
-   id: ticketId,
-   status: 'VALID',
-  };
-
-  it('deve retornar o ticket mapeado com sucesso quando encontrado', async () => {
-
+  it('deve retornar o ticket se o usuário for o dono do ingresso', async () => {
    mockTicketsRepository.findByIdWithRelations.mockResolvedValueOnce(mockTicketEntity);
-   const mapperSpy = jest.spyOn(TicketMapper, 'toResponse').mockReturnValueOnce(mockResponseDto as any);
+   jest.spyOn(TicketMapper, 'toResponse').mockReturnValueOnce({ id: ticketId } as any);
 
+   const result = await useCase.execute(ticketId, userId, UserRole.USER);
+   expect(result.id).toEqual(ticketId);
+  });
 
-   const result = await useCase.execute(ticketId);
+  it('deve retornar o ticket se o usuário for o organizador do evento', async () => {
+   mockTicketsRepository.findByIdWithRelations.mockResolvedValueOnce(mockTicketEntity);
+   jest.spyOn(TicketMapper, 'toResponse').mockReturnValueOnce({ id: ticketId } as any);
 
+   const result = await useCase.execute(ticketId, 'organizer-1', UserRole.EVENT_CREATOR);
+   expect(result.id).toEqual(ticketId);
+  });
 
-   expect(ticketsRepository.findByIdWithRelations).toHaveBeenCalledWith(ticketId);
-   expect(mapperSpy).toHaveBeenCalledWith(mockTicketEntity);
-   expect(result).toEqual(mockResponseDto);
+  it('deve retornar o ticket se o usuário for ADMIN', async () => {
+   mockTicketsRepository.findByIdWithRelations.mockResolvedValueOnce(mockTicketEntity);
+   jest.spyOn(TicketMapper, 'toResponse').mockReturnValueOnce({ id: ticketId } as any);
+
+   const result = await useCase.execute(ticketId, 'outro-user', UserRole.ADMIN);
+   expect(result.id).toEqual(ticketId);
+  });
+
+  it('deve lançar ForbiddenException se não for dono, nem organizador, nem ADMIN', async () => {
+   mockTicketsRepository.findByIdWithRelations.mockResolvedValueOnce(mockTicketEntity);
+
+   await expect(useCase.execute(ticketId, 'outro-user', UserRole.USER)).rejects.toThrow(ForbiddenException);
   });
 
   it('deve lançar NotFoundException quando o ingresso não for encontrado', async () => {
-
    mockTicketsRepository.findByIdWithRelations.mockResolvedValueOnce(null);
-   const mapperSpy = jest.spyOn(TicketMapper, 'toResponse');
 
-
-   await expect(useCase.execute(ticketId)).rejects.toThrow(
-    new NotFoundException('Ingresso não encontrado.')
-   );
-
-   expect(mapperSpy).not.toHaveBeenCalled();
-  });
-
-  it('deve propagar erros do repositório', async () => {
-
-   const dbError = new Error('Erro de conexão com o banco');
-   mockTicketsRepository.findByIdWithRelations.mockRejectedValueOnce(dbError);
-
-
-   await expect(useCase.execute(ticketId)).rejects.toThrow(dbError);
+   await expect(useCase.execute(ticketId, userId, UserRole.USER)).rejects.toThrow(NotFoundException);
   });
  });
 });

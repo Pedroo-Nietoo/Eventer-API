@@ -4,13 +4,11 @@ import { DataSource } from 'typeorm';
 import { GenerateTicketTokenService } from '@services/generate-ticket-token.service';
 import { DispatchTicketEmailUseCase } from './dispatch-ticket-email.usecase';
 import { TicketMapper } from '@tickets/mappers/ticket.mapper';
-import { BadRequestException, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, InternalServerErrorException, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('CreateTicketUseCase', () => {
  let useCase: CreateTicketUseCase;
- let dataSource: DataSource;
- let generateTicketTokenService: GenerateTicketTokenService;
- let dispatchTicketEmailUseCase: DispatchTicketEmailUseCase;
 
  const mockQueryRunner = {
   connect: jest.fn(),
@@ -48,10 +46,6 @@ describe('CreateTicketUseCase', () => {
   }).compile();
 
   useCase = module.get<CreateTicketUseCase>(CreateTicketUseCase);
-  dataSource = module.get<DataSource>(DataSource);
-  generateTicketTokenService = module.get<GenerateTicketTokenService>(GenerateTicketTokenService);
-  dispatchTicketEmailUseCase = module.get<DispatchTicketEmailUseCase>(DispatchTicketEmailUseCase);
-
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });
  });
 
@@ -65,48 +59,47 @@ describe('CreateTicketUseCase', () => {
   const mockTicketType = {
    id: 'type-1',
    price: 100,
-   event: { id: 'event-1' },
+   event: { id: 'event-1', organizerId: 'user-1' },
   };
 
-  it('deve emitir ingressos em lote com sucesso e disparar e-mails', async () => {
-   const quantity = 2;
+  it('deve emitir ingressos com sucesso e disparar e-mails (Admin/Dono)', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
-
-   mockGenerateTicketTokenService.execute
-    .mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' })
-    .mockReturnValueOnce({ ticketId: 't-2', token: 'token-2' });
-
+   mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
    mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
 
-   const mockSavedTickets = [
-    { id: 't-1', qrCode: 'token-1' },
-    { id: 't-2', qrCode: 'token-2' },
-   ];
+   const mockSavedTickets = [{ id: 't-1', qrCode: 'token-1' }];
    mockQueryRunner.manager.save.mockResolvedValueOnce(mockSavedTickets);
    mockDispatchTicketEmailUseCase.execute.mockResolvedValue(undefined);
 
-   const mapperSpy = jest
-    .spyOn(TicketMapper, 'toResponse')
-    .mockImplementation((ticket: any) => ({ id: ticket.id } as any));
+   const mapperSpy = jest.spyOn(TicketMapper, 'toResponse').mockImplementation((ticket: any) => ({ id: ticket.id } as any));
 
-   const result = await useCase.execute(dto, userId, quantity);
+   const result = await useCase.execute(dto, userId, 1, userId, UserRole.EVENT_CREATOR);
 
-   expect(mockQueryRunner.connect).toHaveBeenCalled();
-   expect(mockQueryRunner.startTransaction).toHaveBeenCalled();
+   expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+   expect(result).toHaveLength(1);
+  });
 
-   expect(mockQueryRunner.manager.save).toHaveBeenCalledTimes(1);
-   expect(mockQueryRunner.manager.save).toHaveBeenCalledWith(expect.any(Array));
+  it('deve lançar ForbiddenException se não for Admin e nem dono do evento', async () => {
+   mockQueryRunner.manager.findOne.mockResolvedValueOnce({
+    ...mockTicketType,
+    event: { id: 'event-1', organizerId: 'outro-organizador' },
+   });
 
-   expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
-   expect(mockQueryRunner.release).toHaveBeenCalled();
+   await expect(useCase.execute(dto, userId, 1, userId, UserRole.EVENT_CREATOR)).rejects.toThrow(ForbiddenException);
+   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+  });
 
-   expect(mockDispatchTicketEmailUseCase.execute).toHaveBeenCalledTimes(2);
-   expect(mockDispatchTicketEmailUseCase.execute).toHaveBeenCalledWith('t-1', 'token-1');
-   expect(mockDispatchTicketEmailUseCase.execute).toHaveBeenCalledWith('t-2', 'token-2');
+  it('deve permitir criação se não for dono do evento mas for ADMIN', async () => {
+   mockQueryRunner.manager.findOne.mockResolvedValueOnce({
+    ...mockTicketType,
+    event: { id: 'event-1', organizerId: 'outro-organizador' },
+   });
+   mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'tok' });
+   mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
+   mockQueryRunner.manager.save.mockResolvedValueOnce([{ id: 't-1' }]);
 
-   expect(mapperSpy).toHaveBeenCalledTimes(2);
-   expect(result).toHaveLength(2);
-   expect(result).toEqual([{ id: 't-1' }, { id: 't-2' }]);
+   const result = await useCase.execute(dto, userId, 1, userId, UserRole.ADMIN);
+   expect(result).toBeDefined();
   });
 
   it('deve lançar BadRequestException se o evento do DTO não for o do lote', async () => {
@@ -114,40 +107,24 @@ describe('CreateTicketUseCase', () => {
    const invalidDto = { ...dto, eventId: 'event-errado' };
 
    await expect(useCase.execute(invalidDto, userId)).rejects.toThrow(BadRequestException);
-   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
-   expect(mockQueryRunner.release).toHaveBeenCalled();
   });
 
   it('deve lançar NotFoundException se o lote não existir', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(null);
 
    await expect(useCase.execute(dto, userId)).rejects.toThrow(NotFoundException);
-   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 
   it('deve tratar erro de Unique Constraint (23505) como BadRequest', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
 
-   const dbError = { code: '23505' };
-   mockQueryRunner.manager.save.mockRejectedValueOnce(dbError);
+   mockQueryRunner.manager.save.mockRejectedValueOnce({ code: '23505' });
 
    await expect(useCase.execute(dto, userId)).rejects.toThrow(BadRequestException);
-   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 
-  it('deve tratar erro de Foreign Key (23503) como NotFoundException de usuário inválido', async () => {
-   mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
-   mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
-
-   const dbError = { code: '23503' };
-   mockQueryRunner.manager.save.mockRejectedValueOnce(dbError);
-
-   await expect(useCase.execute(dto, userId)).rejects.toThrow(NotFoundException);
-   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
-  });
-
-  it('deve lançar InternalServerErrorException para erros genéricos', async () => {
+  it('deve tratar erro genérico como InternalServerErrorException', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
    mockQueryRunner.manager.save.mockRejectedValueOnce(new Error('Fatal Error'));

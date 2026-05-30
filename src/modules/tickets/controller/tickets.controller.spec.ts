@@ -6,6 +6,7 @@ import { ListTicketsUseCase } from '@tickets/use-cases/list-tickets.usecase';
 import { FindTicketUseCase } from '@tickets/use-cases/find-ticket.usecase';
 import { UpdateTicketUseCase } from '@tickets/use-cases/update-ticket.usecase';
 import { DeleteTicketUseCase } from '@tickets/use-cases/delete-ticket.usecase';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('TicketsController', () => {
   let controller: TicketsController;
@@ -49,92 +50,89 @@ describe('TicketsController', () => {
     jest.clearAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
+  const userId = 'user-uuid-123';
+  const role = UserRole.USER;
 
   describe('create', () => {
-    it('deve chamar CreateTicketUseCase.execute com o DTO e o loggedUserId', async () => {
-      const dto: any = { ticketTypeId: 'type-uuid', eventId: 'event-uuid' };
-      const loggedUserId = 'user-uuid-123';
-      const expectedResult: any = { id: 'ticket-uuid', status: 'VALID' };
+    it('deve chamar CreateTicketUseCase.execute com DTO, userId e role', async () => {
+      const dto: any = { ticketTypeId: 'type-1', eventId: 'event-1' };
+      const expectedResult: any = [{ id: 'ticket-1' }];
 
       mockCreateTicketUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.create(dto, loggedUserId);
+      const result = await controller.create(dto, userId, role);
 
-      expect(createTicketUseCase.execute).toHaveBeenCalledWith(dto, loggedUserId);
+      expect(createTicketUseCase.execute).toHaveBeenCalledWith(dto, userId, 1, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('validate', () => {
-    it('deve extrair o qrCode do DTO e chamar ValidateTicketUseCase.execute', async () => {
-      const dto: any = { qrCode: 'token-secreto-123' };
-      const expectedResult: any = { success: true, message: 'Ingresso validado com sucesso!' };
+    it('deve chamar ValidateTicketUseCase.execute com o qrCode, userId e role', async () => {
+      const dto: any = { qrCode: 'token-abc' };
+      const expectedResult: any = { success: true };
 
       mockValidateTicketUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.validate(dto);
+      const result = await controller.validate(dto, userId, role);
 
-      expect(validateTicketUseCase.execute).toHaveBeenCalledWith(dto.qrCode);
+      expect(validateTicketUseCase.execute).toHaveBeenCalledWith('token-abc', userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('findAll', () => {
-    it('deve chamar ListTicketsUseCase.execute com a paginação', async () => {
+    it('deve chamar ListTicketsUseCase.execute com a paginação, userId e role', async () => {
       const paginationDto: any = { page: 1, limit: 10 };
-      const expectedResult: any = { data: [], meta: { totalItems: 0 } };
+      const expectedResult: any = { data: [], meta: {} };
 
       mockListTicketsUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.findAll(paginationDto);
+      const result = await controller.findAll(paginationDto, userId, role);
 
-      expect(listTicketsUseCase.execute).toHaveBeenCalledWith(paginationDto);
+      expect(listTicketsUseCase.execute).toHaveBeenCalledWith(paginationDto, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('findOne', () => {
-    it('deve chamar FindTicketUseCase.execute com o ID correto', async () => {
+    it('deve chamar FindTicketUseCase.execute com o ID, userId e role', async () => {
       const id = 'ticket-uuid-123';
       const expectedResult: any = { id, status: 'VALID' };
 
       mockFindTicketUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.findOne(id);
+      const result = await controller.findOne(id, userId, role);
 
-      expect(findTicketUseCase.execute).toHaveBeenCalledWith(id);
+      expect(findTicketUseCase.execute).toHaveBeenCalledWith(id, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('update', () => {
-    it('deve chamar UpdateTicketUseCase.execute com o ID, DTO e userId corretos', async () => {
+    it('deve chamar UpdateTicketUseCase.execute com o ID, DTO, userId e role', async () => {
       const id = 'ticket-uuid-123';
       const dto: any = { status: 'CANCELLED' };
-      const userId = 'user-uuid-123';
       const expectedResult: any = { id, status: 'CANCELLED' };
 
       mockUpdateTicketUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.update(id, dto, userId);
+      const result = await controller.update(id, dto, userId, role);
 
-      expect(updateTicketUseCase.execute).toHaveBeenCalledWith(id, dto, userId);
+      expect(updateTicketUseCase.execute).toHaveBeenCalledWith(id, dto, userId, role);
       expect(result).toEqual(expectedResult);
     });
   });
 
   describe('remove', () => {
-    it('deve chamar DeleteTicketUseCase.execute com o ID correto', async () => {
+    it('deve chamar DeleteTicketUseCase.execute com o ID, userId e role', async () => {
       const id = 'ticket-uuid-123';
 
       mockDeleteTicketUseCase.execute.mockResolvedValue(undefined);
 
-      const result = await controller.remove(id);
+      const result = await controller.remove(id, userId, role);
 
-      expect(deleteTicketUseCase.execute).toHaveBeenCalledWith(id);
+      expect(deleteTicketUseCase.execute).toHaveBeenCalledWith(id, userId, role);
       expect(result).toBeUndefined();
     });
   });

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -14,6 +15,7 @@ import { TicketResponseDto } from '@tickets/dto/ticket-response.dto';
 import { DispatchTicketEmailUseCase } from './dispatch-ticket-email.usecase';
 import { GenerateTicketTokenService } from '@services/generate-ticket-token.service';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
+import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class CreateTicketUseCase {
@@ -29,6 +31,8 @@ export class CreateTicketUseCase {
     dto: CreateTicketDto,
     userId: string,
     quantity: number = 1,
+    issuerId?: string,
+    issuerRole?: UserRole,
   ): Promise<TicketResponseDto[]> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -44,7 +48,7 @@ export class CreateTicketUseCase {
         select: {
           id: true,
           price: true,
-          event: { id: true },
+          event: { id: true, organizerId: true },
         },
       });
 
@@ -56,6 +60,14 @@ export class CreateTicketUseCase {
         throw new BadRequestException(
           'O evento informado não corresponde ao lote de ingressos selecionado.',
         );
+      }
+
+      if (issuerId && issuerRole !== UserRole.ADMIN) {
+        if (ticketType.event.organizerId !== issuerId) {
+          throw new ForbiddenException(
+            'Você não tem permissão para emitir ingressos avulsos para este evento.',
+          );
+        }
       }
 
       const ticketsToCreate: Ticket[] = [];
@@ -76,7 +88,6 @@ export class CreateTicketUseCase {
         );
       }
 
-      // Salva tudo no banco em uma única transação
       savedTickets = await queryRunner.manager.save(ticketsToCreate);
 
       await queryRunner.commitTransaction();
@@ -85,7 +96,8 @@ export class CreateTicketUseCase {
 
       if (
         error instanceof BadRequestException ||
-        error instanceof NotFoundException
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
       ) {
         throw error;
       }
@@ -113,7 +125,10 @@ export class CreateTicketUseCase {
     }
 
     for (const mapping of tokensMapping) {
-      await this.dispatchTicketEmailUseCase.execute(mapping.ticketId, mapping.token);
+      await this.dispatchTicketEmailUseCase.execute(
+        mapping.ticketId,
+        mapping.token,
+      );
     }
 
     return savedTickets.map((ticket) => TicketMapper.toResponse(ticket));

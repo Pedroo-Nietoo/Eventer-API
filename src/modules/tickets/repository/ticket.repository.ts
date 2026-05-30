@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, FindOptionsWhere } from 'typeorm';
 import { BaseRepository } from '@common/repository/base.repository';
 import { Ticket } from '@tickets/entities/ticket.entity';
 
@@ -28,8 +28,10 @@ export class TicketsRepository extends BaseRepository<Ticket> {
   async findAllWithRelations(
     skip: number,
     take: number,
+    whereOptions?: FindOptionsWhere<Ticket>,
   ): Promise<[Ticket[], number]> {
     return this.ticketsRepo.findAndCount({
+      where: whereOptions,
       relations: {
         user: true,
         ticketType: {

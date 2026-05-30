@@ -6,7 +6,7 @@ import { Queue } from 'bullmq';
 export class DispatchTicketEmailUseCase {
   private readonly logger = new Logger(DispatchTicketEmailUseCase.name);
 
-  constructor(@InjectQueue('mail-queue') private readonly mailQueue: Queue) {}
+  constructor(@InjectQueue('mail-queue') private readonly mailQueue: Queue) { }
 
   async execute(ticketId: string, qrCodeToken: string): Promise<void> {
     try {
@@ -18,7 +18,7 @@ export class DispatchTicketEmailUseCase {
           backoff: {
             type: 'exponential',
           },
-          // removeOnComplete: true,
+          // removeOnComplete: true, //todo ver isso aqui
         },
       );
 

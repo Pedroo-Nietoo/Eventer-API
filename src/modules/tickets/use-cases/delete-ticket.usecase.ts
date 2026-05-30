@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -8,23 +9,31 @@ import {
 import { DataSource } from 'typeorm';
 import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
+import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class DeleteTicketUseCase {
   private readonly logger = new Logger(DeleteTicketUseCase.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
 
-  async execute(id: string): Promise<void> {
+  async execute(id: string, userId: string, role: UserRole): Promise<void> {
     const ticketRepo = this.dataSource.getRepository(Ticket);
 
     const ticket = await ticketRepo.findOne({
       where: { id },
-      relations: ['ticketType'],
+      relations: ['ticketType', 'ticketType.event', 'user'],
     });
 
     if (!ticket) {
       throw new NotFoundException('Ingresso não encontrado para exclusão.');
+    }
+
+    const isOwner = ticket.user?.id === userId;
+    const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
+
+    if (role !== UserRole.ADMIN && !isOwner && !isOrganizer) {
+      throw new ForbiddenException('Você não tem permissão para excluir este ingresso.');
     }
 
     if (ticket.status === TicketStatus.CANCELLED) {

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -10,19 +11,20 @@ import { UpdateTicketDto } from '@tickets/dto/update-ticket.dto';
 import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { TicketMapper } from '@tickets/mappers/ticket.mapper';
-import { User } from '@users/entities/user.entity';
 import { TicketResponseDto } from '@tickets/dto/ticket-response.dto';
+import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class UpdateTicketUseCase {
   private readonly logger = new Logger(UpdateTicketUseCase.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
 
   async execute(
     id: string,
     dto: UpdateTicketDto,
     userId: string,
+    role: UserRole,
   ): Promise<TicketResponseDto> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -31,13 +33,18 @@ export class UpdateTicketUseCase {
     try {
       const ticket = await queryRunner.manager.findOne(Ticket, {
         where: { id },
-        relations: ['ticketType', 'ticketType.event'],
+        relations: ['ticketType', 'ticketType.event', 'user'],
       });
 
       if (!ticket) {
-        throw new NotFoundException(
-          'Ingresso não encontrado para atualização.',
-        );
+        throw new NotFoundException('Ingresso não encontrado para atualização.');
+      }
+
+      const isOwner = ticket.user?.id === userId;
+      const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
+
+      if (role !== UserRole.ADMIN && !isOwner && !isOrganizer) {
+        throw new ForbiddenException('Você não tem permissão para alterar este ingresso.');
       }
 
       if (
@@ -66,9 +73,7 @@ export class UpdateTicketUseCase {
           .execute();
 
         if (updateResult.affected === 0) {
-          throw new BadRequestException(
-            'Não há estoque disponível para reativar este ingresso.',
-          );
+          throw new BadRequestException('Não há estoque disponível para reativar este ingresso.');
         }
       }
 
@@ -88,15 +93,11 @@ export class UpdateTicketUseCase {
         });
 
         if (!newTicketType) {
-          throw new NotFoundException(
-            'O novo tipo de ingresso informado não existe.',
-          );
+          throw new NotFoundException('O novo tipo de ingresso informado não existe.');
         }
 
         if (newTicketType.event.id !== ticket.ticketType.event.id) {
-          throw new BadRequestException(
-            'Não é possível transferir um ingresso para um evento diferente.',
-          );
+          throw new BadRequestException('Não é possível transferir um ingresso para um evento diferente.');
         }
 
         const targetStatus = dto.status || ticket.status;
@@ -112,9 +113,7 @@ export class UpdateTicketUseCase {
             .execute();
 
           if (updateResult.affected === 0) {
-            throw new BadRequestException(
-              'O novo lote selecionado não possui estoque disponível.',
-            );
+            throw new BadRequestException('O novo lote selecionado não possui estoque disponível.');
           }
         }
 
@@ -123,7 +122,6 @@ export class UpdateTicketUseCase {
       }
 
       if (dto.status) ticket.status = dto.status;
-      if (userId) ticket.user = { id: userId } as User;
 
       await queryRunner.manager.save(ticket);
 
@@ -133,9 +131,7 @@ export class UpdateTicketUseCase {
       });
 
       if (!updatedTicket) {
-        throw new NotFoundException(
-          'Ingresso não encontrado após atualização.',
-        );
+        throw new NotFoundException('Ingresso não encontrado após atualização.');
       }
 
       await queryRunner.commitTransaction();
@@ -146,22 +142,17 @@ export class UpdateTicketUseCase {
 
       if (
         error instanceof NotFoundException ||
-        error instanceof BadRequestException
+        error instanceof BadRequestException ||
+        error instanceof ForbiddenException
       ) {
         throw error;
       }
 
-      const message =
-        error instanceof Error ? error.message : 'Erro desconhecido';
+      const message = error instanceof Error ? error.message : 'Erro desconhecido';
       const stack = error instanceof Error ? error.stack : 'Sem stack trace';
 
-      this.logger.error(
-        `Erro ao atualizar o ingresso ${id}: ${message}`,
-        stack,
-      );
-      throw new InternalServerErrorException(
-        'Falha ao atualizar os dados do ingresso.',
-      );
+      this.logger.error(`Erro ao atualizar o ingresso ${id}: ${message}`, stack);
+      throw new InternalServerErrorException('Falha ao atualizar os dados do ingresso.');
     } finally {
       await queryRunner.release();
     }

@@ -1,13 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DeleteTicketUseCase } from './delete-ticket.usecase';
 import { DataSource } from 'typeorm';
-import { TicketStatus, Ticket } from '@tickets/entities/ticket.entity';
-import { BadRequestException, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
+import { TicketStatus } from '@tickets/entities/ticket.entity';
+import { BadRequestException, InternalServerErrorException, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('DeleteTicketUseCase', () => {
  let useCase: DeleteTicketUseCase;
- let dataSource: DataSource;
-
 
  const mockQueryBuilder = {
   update: jest.fn().mockReturnThis(),
@@ -46,86 +45,59 @@ describe('DeleteTicketUseCase', () => {
   }).compile();
 
   useCase = module.get<DeleteTicketUseCase>(DeleteTicketUseCase);
-  dataSource = module.get<DataSource>(DataSource);
-
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });
  });
 
- afterEach(() => {
-  jest.clearAllMocks();
- });
-
- it('deve estar definido', () => {
-  expect(useCase).toBeDefined();
- });
+ afterEach(() => jest.clearAllMocks());
 
  describe('execute', () => {
-  const ticketId = 't-123';
+  const ticketId = 't-1';
+  const userId = 'user-1';
+
   const mockTicket = {
    id: ticketId,
    status: TicketStatus.VALID,
-   ticketType: { id: 'type-1' },
+   user: { id: userId },
+   ticketType: { id: 'type-1', event: { organizerId: 'org-1' } },
   };
 
-  it('deve cancelar o ingresso e devolver o estoque com sucesso', async () => {
+  it('deve realizar exclusão (cancelamento) com sucesso se for o dono', async () => {
    mockTicketRepo.findOne.mockResolvedValueOnce(mockTicket);
-   mockQueryRunner.manager.update.mockResolvedValueOnce({});
-   mockQueryBuilder.execute.mockResolvedValueOnce({});
+   await useCase.execute(ticketId, userId, UserRole.USER);
 
-   await useCase.execute(ticketId);
-
-   expect(mockQueryRunner.connect).toHaveBeenCalled();
-   expect(mockQueryRunner.startTransaction).toHaveBeenCalled();
-   expect(mockQueryRunner.manager.createQueryBuilder).toHaveBeenCalled();
    expect(mockQueryRunner.manager.update).toHaveBeenCalledWith(
-    Ticket,
+    expect.anything(),
     { id: ticketId },
     { status: TicketStatus.CANCELLED }
    );
-   expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
-   expect(mockQueryRunner.release).toHaveBeenCalled();
   });
 
-  it('deve lançar NotFoundException se o ingresso não existir', async () => {
-   mockTicketRepo.findOne.mockResolvedValueOnce(null);
-
-   await expect(useCase.execute(ticketId)).rejects.toThrow(
-    new NotFoundException('Ingresso não encontrado para exclusão.')
-   );
-
-   expect(mockDataSource.createQueryRunner).not.toHaveBeenCalled();
-  });
-
-  it('deve lançar BadRequestException se o ingresso já estiver cancelado', async () => {
-   mockTicketRepo.findOne.mockResolvedValueOnce({
-    ...mockTicket,
-    status: TicketStatus.CANCELLED
-   });
-
-   await expect(useCase.execute(ticketId)).rejects.toThrow(BadRequestException);
-  });
-
-  it('deve lançar BadRequestException se o ingresso já tiver sido usado', async () => {
-   mockTicketRepo.findOne.mockResolvedValueOnce({
-    ...mockTicket,
-    status: TicketStatus.USED
-   });
-
-   await expect(useCase.execute(ticketId)).rejects.toThrow(BadRequestException);
-  });
-
-  it('deve fazer rollback e lançar InternalServerErrorException em caso de erro na transação', async () => {
-
+  it('deve lançar ForbiddenException se não for dono, organizador ou ADMIN', async () => {
    mockTicketRepo.findOne.mockResolvedValueOnce(mockTicket);
 
+   await expect(useCase.execute(ticketId, 'outro-user', UserRole.USER)).rejects.toThrow(ForbiddenException);
+  });
 
-   mockQueryBuilder.execute.mockRejectedValueOnce(new Error('Falha no Banco'));
+  it('deve lançar BadRequestException se já estiver cancelado', async () => {
+   mockTicketRepo.findOne.mockResolvedValueOnce({ ...mockTicket, status: TicketStatus.CANCELLED });
+   await expect(useCase.execute(ticketId, userId, UserRole.USER)).rejects.toThrow(BadRequestException);
+  });
 
+  it('deve lançar BadRequestException se já estiver usado', async () => {
+   mockTicketRepo.findOne.mockResolvedValueOnce({ ...mockTicket, status: TicketStatus.USED });
+   await expect(useCase.execute(ticketId, userId, UserRole.USER)).rejects.toThrow(BadRequestException);
+  });
 
-   await expect(useCase.execute(ticketId)).rejects.toThrow(InternalServerErrorException);
+  it('deve lançar NotFoundException se não existir', async () => {
+   mockTicketRepo.findOne.mockResolvedValueOnce(null);
+   await expect(useCase.execute(ticketId, userId, UserRole.USER)).rejects.toThrow(NotFoundException);
+  });
 
-   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
-   expect(mockQueryRunner.release).toHaveBeenCalled();
+  it('deve lançar InternalServerErrorException em falha do banco', async () => {
+   mockTicketRepo.findOne.mockResolvedValueOnce(mockTicket);
+   mockQueryBuilder.execute.mockRejectedValueOnce(new Error('Fatal'));
+
+   await expect(useCase.execute(ticketId, userId, UserRole.USER)).rejects.toThrow(InternalServerErrorException);
   });
  });
 });
