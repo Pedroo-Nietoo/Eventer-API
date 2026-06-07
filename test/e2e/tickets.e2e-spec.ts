@@ -8,6 +8,7 @@ import { MailService } from '@services/mail/mail.service';
 import { Event } from '@events/entities/event.entity';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { AppModule } from './../../src/app.module';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('TicketsController (e2e)', () => {
   let app: INestApplication;
@@ -51,6 +52,7 @@ describe('TicketsController (e2e)', () => {
       username: 'Comprador E2E',
       email: 'comprador@eventer.com',
       password: 'Password123!',
+      role: UserRole.EVENT_CREATOR,
     };
 
     const createRes = await request(app.getHttpServer()).post('/users').send(userDto);

@@ -12,10 +12,12 @@ import { OrdersProcessor } from '@orders/queue/order.processor';
 import { Queue } from 'bullmq';
 import { getQueueToken } from '@nestjs/bullmq';
 import { OrderStatus } from '@common/enums/order-status.enum';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('OrdersController (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
+  let adminToken: string;
   let accessToken: string;
   let userId: string;
   let ticketTypeId: string;
@@ -52,6 +54,47 @@ describe('OrdersController (e2e)', () => {
     await app.init();
 
     dataSource = app.get<DataSource>(getDataSourceToken());
+
+    try {
+      await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events", "users" CASCADE;');
+    } catch (e) { }
+
+    const uniqueSuffix = Date.now().toString() + Math.random().toString(36).substring(2, 7);
+
+    const userDto = {
+      username: `Comprador-${uniqueSuffix}`,
+      email: `pedido-${uniqueSuffix}@eventer.com`,
+      password: 'Password123!',
+      role: UserRole.EVENT_CREATOR,
+    };
+
+    const adminUserDto = {
+      username: `Admin-${uniqueSuffix}`,
+      email: `admin-${uniqueSuffix}@eventer.com`,
+      password: 'Password123!',
+      role: UserRole.ADMIN,
+    };
+
+    const createAdminRes = await request(app.getHttpServer()).post('/users').send(adminUserDto);
+    if (!createAdminRes.body.id) {
+      throw new Error(`Falha ao criar Admin no beforeAll: ${JSON.stringify(createAdminRes.body)}`);
+    }
+
+    const loginAdminRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: adminUserDto.email, password: adminUserDto.password });
+    adminToken = loginAdminRes.body.access_token;
+
+    const createRes = await request(app.getHttpServer()).post('/users').send(userDto);
+    if (!createRes.body.id) {
+      throw new Error(`Falha ao criar User no beforeAll: ${JSON.stringify(createRes.body)}`);
+    }
+    userId = createRes.body.id;
+
+    const loginRes = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: userDto.email, password: userDto.password });
+    accessToken = loginRes.body.access_token;
   });
 
   afterAll(async () => {
@@ -59,38 +102,34 @@ describe('OrdersController (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events", "users" CASCADE;');
+    try {
+      await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events" CASCADE;');
+    } catch (e) { }
 
-    const userDto = {
-      username: 'Comprador Pedido',
-      email: 'pedido@eventer.com',
-      password: 'Password123!',
-    };
+    const uniqueSuffix = Date.now().toString() + Math.floor(Math.random() * 1000).toString();
 
-    const createRes = await request(app.getHttpServer()).post('/users').send(userDto);
-    userId = createRes.body.id;
+    const eventRepo = dataSource.getRepository(Event);
+    const event = await eventRepo.save(
+      eventRepo.create({
+        title: `Evento ${uniqueSuffix}`,
+        slug: `evento-pedido-${uniqueSuffix}`,
+        description: 'Desc',
+        eventDate: new Date(Date.now() + 86400000),
+        organizer: { id: userId },
+        location: { type: 'Point', coordinates: [-46.6562, -23.5614] },
+      })
+    );
 
-    const loginRes = await request(app.getHttpServer())
-      .post('/auth/login')
-      .send({ email: userDto.email, password: userDto.password });
-    accessToken = loginRes.body.access_token;
-
-    const event = await dataSource.getRepository(Event).save({
-      title: 'Evento para Pedido',
-      slug: 'evento-pedido-' + Date.now(),
-      description: 'Desc',
-      eventDate: new Date(Date.now() + 86400000),
-      organizer: { id: userId },
-      location: { type: 'Point', coordinates: [-46.6562, -23.5614] },
-    });
-
-    const ticketType = await dataSource.getRepository(TicketType).save({
-      name: 'VIP',
-      price: 350.0,
-      totalQuantity: 100,
-      availableQuantity: 100,
-      event: { id: event.id },
-    });
+    const ticketTypeRepo = dataSource.getRepository(TicketType);
+    const ticketType = await ticketTypeRepo.save(
+      ticketTypeRepo.create({
+        name: 'VIP',
+        price: 350.0,
+        totalQuantity: 100,
+        availableQuantity: 100,
+        event: event,
+      })
+    );
     ticketTypeId = ticketType.id;
   });
 
@@ -155,14 +194,14 @@ describe('OrdersController (e2e)', () => {
     it('Deve atualizar o status para CANCELLED e devolver o estoque', async () => {
       const createRes = await request(app.getHttpServer())
         .post('/orders')
-        .set('Authorization', `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ ticketTypeId, quantity: 5 });
 
       const orderId = createRes.body.orderId;
 
       await request(app.getHttpServer())
         .patch(`/orders/${orderId}`)
-        .set('Authorization', `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ status: OrderStatus.CANCELLED })
         .expect(200);
 
@@ -175,14 +214,14 @@ describe('OrdersController (e2e)', () => {
     it('Deve realizar a exclusão lógica do pedido', async () => {
       const createRes = await request(app.getHttpServer())
         .post('/orders')
-        .set('Authorization', `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ ticketTypeId, quantity: 1 });
 
       const orderId = createRes.body.orderId;
 
       await request(app.getHttpServer())
         .delete(`/orders/${orderId}`)
-        .set('Authorization', `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .expect(204);
     });
   });

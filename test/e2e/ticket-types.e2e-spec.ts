@@ -7,6 +7,7 @@ import { AppModule } from './../../src/app.module';
 import { StorageModule } from '@infra/aws/s3/storage.module';
 import { Event } from '@events/entities/event.entity';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
+import { UserRole } from '@common/enums/role.enum';
 
 describe('TicketTypesController (e2e)', () => {
   let app: INestApplication;
@@ -43,6 +44,7 @@ describe('TicketTypesController (e2e)', () => {
       username: 'Organizador Lotes',
       email: 'lotes@eventer.com',
       password: 'Password123!',
+      role: UserRole.EVENT_CREATOR,
     };
 
     const createRes = await request(app.getHttpServer()).post('/users').send(userDto);

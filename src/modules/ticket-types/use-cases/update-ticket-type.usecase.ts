@@ -27,11 +27,11 @@ export class UpdateTicketTypeUseCase {
   ): Promise<TicketTypeResponseDto> {
     const response = await this.ticketTypesRepository.manager.transaction(
       async (manager) => {
-        const ticketType = await manager.findOne(TicketType, {
-          where: { id },
-          relations: { event: true },
-          lock: { mode: 'pessimistic_write' },
-        });
+        const ticketType = await manager.createQueryBuilder(TicketType, 'ticketType')
+          .innerJoinAndSelect('ticketType.event', 'event')
+          .where('ticketType.id = :id', { id })
+          .setLock('pessimistic_write')
+          .getOne();
 
         if (!ticketType) {
           throw new NotFoundException('Tipo de ingresso não encontrado.');

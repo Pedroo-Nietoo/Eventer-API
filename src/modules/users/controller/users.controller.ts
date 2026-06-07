@@ -22,8 +22,6 @@ import { UpdateUserUseCase } from '@users/use-cases/update-user.usecase';
 import { ListUsersUseCase } from '@users/use-cases/list-users.usecase';
 import { DeleteUserUseCase } from '@users/use-cases/delete-user.usecase';
 import { SwaggerUserController as Doc } from './users.swagger';
-import { Roles } from '@common/decorators/roles.decorator';
-import { UserRole } from '@common/enums/role.enum';
 import { RolesGuard } from '@common/guards/roles.guard';
 import { CurrentUser, type AuthenticatedUser } from '@common/decorators/current-user.decorator';
 
