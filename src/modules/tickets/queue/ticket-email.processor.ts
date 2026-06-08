@@ -31,7 +31,7 @@ export class TicketEmailProcessor extends WorkerHost {
 
     const ticket = await this.ticketsRepository.findByIdWithRelations(ticketId);
 
-    if (!ticket || !ticket.user?.email) {
+    if (!ticket?.user?.email) {
       this.logger.warn(
         `Tentativa de enviar e-mail para ticket inexistente ou sem e-mail: ${ticketId}`,
       );

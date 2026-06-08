@@ -28,10 +28,13 @@ describe('CacheService', () => {
 
     mockStream = new EventEmitter();
     mockRedis.scanStream.mockReturnValue(mockStream);
+
+    mockRedis.del.mockResolvedValue(1);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
+    mockStream.removeAllListeners();
   });
 
   it('deve estar definido', () => {
@@ -119,7 +122,20 @@ describe('CacheService', () => {
       expect(mockRedis.del).not.toHaveBeenCalled();
     });
 
-    it('deve rejeitar a promise caso ocorra um erro no stream', async () => {
+    it('deve silenciar o erro (fire-and-forget) caso a deleção falhe durante o evento data', async () => {
+      mockRedis.del.mockRejectedValueOnce(new Error('Erro interno no redis.del'));
+
+      const mockKeys = ['events:list:1'];
+      const promise = service.delByPattern('events:list:*');
+
+      mockStream.emit('data', mockKeys);
+      mockStream.emit('end');
+
+      await expect(promise).resolves.toBeUndefined();
+      expect(mockRedis.del).toHaveBeenCalledWith(...mockKeys);
+    });
+
+    it('deve rejeitar a promise caso ocorra um erro no stream principal', async () => {
       const promise = service.delByPattern('events:list:*');
 
       const streamError = new Error('Erro interno no Redis Stream');
