@@ -8,14 +8,19 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
-import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { CacheService } from '@infra/redis/services/cache.service';
 
 @Injectable()
 export class DeleteTicketUseCase {
   private readonly logger = new Logger(DeleteTicketUseCase.name);
 
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly ticketTypesRepository: TicketTypesRepository,
+    private readonly cacheService: CacheService,
+  ) { }
 
   async execute(id: string, userId: string, role: UserRole): Promise<void> {
     const ticketRepo = this.dataSource.getRepository(Ticket);
@@ -51,38 +56,36 @@ export class DeleteTicketUseCase {
     await queryRunner.startTransaction();
 
     try {
-      await queryRunner.manager
-        .createQueryBuilder()
-        .update(TicketType)
-        .set({ availableQuantity: () => 'available_quantity + 1' })
-        .where('id = :id', { id: ticket.ticketType.id })
-        .execute();
+      await this.ticketTypesRepository.incrementStock(
+        ticket.ticketType.id,
+        1,
+        queryRunner.manager,
+      );
 
       await queryRunner.manager.update(
         Ticket,
         { id },
-        {
-          status: TicketStatus.CANCELLED,
-        },
+        { status: TicketStatus.CANCELLED },
       );
 
       await queryRunner.commitTransaction();
+
+      await Promise.all([
+        this.cacheService.del(`ticket-types:id:${ticket.ticketType.id}`),
+        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(`events:id:${ticket.ticketType.event?.id}`),
+        this.cacheService.delByPattern('events:list:*'),
+      ]);
+
     } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
 
-      const errorMessage =
-        error instanceof Error ? error.message : 'Erro desconhecido';
-      const errorStack =
-        error instanceof Error ? error.stack : 'Sem stack trace';
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      const errorStack = error instanceof Error ? error.stack : 'Sem stack trace';
 
-      this.logger.error(
-        `Erro ao remover o ingresso ${id}: ${errorMessage}`,
-        errorStack,
-      );
+      this.logger.error(`Erro ao remover o ingresso ${id}: ${errorMessage}`, errorStack);
 
-      throw new InternalServerErrorException(
-        'Falha interna ao tentar cancelar e remover o ingresso.',
-      );
+      throw new InternalServerErrorException('Falha interna ao tentar cancelar e remover o ingresso.');
     } finally {
       await queryRunner.release();
     }

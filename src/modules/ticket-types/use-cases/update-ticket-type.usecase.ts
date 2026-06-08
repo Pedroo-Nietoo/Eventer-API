@@ -71,6 +71,8 @@ export class UpdateTicketTypeUseCase {
     await Promise.all([
       this.cacheService.del(`ticket-types:id:${id}`),
       this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.del(`events:id:${response.event?.id}`),
+      this.cacheService.delByPattern('events:list:*'),
     ]);
 
     return response;

@@ -4,12 +4,20 @@ import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repo
 import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { CacheService } from '@infra/redis/services/cache.service';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypeMapper } from '@ticket-types/mappers/ticket-type.mapper';
 
 describe('UpdateTicketTypeUseCase', () => {
   let useCase: UpdateTicketTypeUseCase;
 
+  const mockQueryBuilder = {
+    innerJoinAndSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    setLock: jest.fn().mockReturnThis(),
+    getOne: jest.fn(),
+  };
+
   const mockManager = {
-    findOne: jest.fn(),
+    createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
     save: jest.fn(),
     transaction: jest.fn().mockImplementation(async (cb) => await cb(mockManager)),
   };
@@ -26,17 +34,20 @@ describe('UpdateTicketTypeUseCase', () => {
       ],
     }).compile();
     useCase = module.get<UpdateTicketTypeUseCase>(UpdateTicketTypeUseCase);
+
+    // Garantir que o Mapper retorne o objeto manipulado para a validação do id do evento
+    jest.spyOn(TicketTypeMapper, 'toResponse').mockImplementation((val: any) => val);
   });
 
   afterEach(() => jest.clearAllMocks());
 
   const mockTicketType = {
     id: '1', name: 'Lote', totalQuantity: 100, availableQuantity: 80,
-    event: { organizerId: 'user-1' }
+    event: { id: 'event-1', organizerId: 'user-1' }
   };
 
   it('deve atualizar o estoque com sucesso se o usuário for o dono', async () => {
-    mockManager.findOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
     mockManager.save.mockImplementationOnce((val) => Promise.resolve(val));
 
     await useCase.execute('1', { totalQuantity: 150 }, 'user-1', UserRole.EVENT_CREATOR);
@@ -44,10 +55,12 @@ describe('UpdateTicketTypeUseCase', () => {
     expect(mockManager.save).toHaveBeenCalled();
     expect(mockCacheService.del).toHaveBeenCalledWith('ticket-types:id:1');
     expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:list:*');
+    expect(mockCacheService.del).toHaveBeenCalledWith('events:id:event-1');
+    expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');
   });
 
   it('deve atualizar o estoque com sucesso se o usuário não for dono, mas for ADMIN', async () => {
-    mockManager.findOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
     mockManager.save.mockImplementationOnce((val) => Promise.resolve(val));
 
     await useCase.execute('1', { totalQuantity: 150 }, 'other', UserRole.ADMIN);
@@ -56,14 +69,14 @@ describe('UpdateTicketTypeUseCase', () => {
   });
 
   it('deve lançar ForbiddenException se não for dono e nem ADMIN', async () => {
-    mockManager.findOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
 
     await expect(useCase.execute('1', { name: 'Novo' }, 'other', UserRole.EVENT_CREATOR)).rejects.toThrow(ForbiddenException);
     expect(mockManager.save).not.toHaveBeenCalled();
   });
 
   it('deve atualizar apenas nome e não checar o if de estoque', async () => {
-    mockManager.findOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
     mockManager.save.mockImplementationOnce((val) => Promise.resolve(val));
 
     await useCase.execute('1', { name: 'Novo Nome' }, 'user-1', UserRole.EVENT_CREATOR);
@@ -72,7 +85,7 @@ describe('UpdateTicketTypeUseCase', () => {
   });
 
   it('deve passar direto se totalQuantity enviada for exata e igual a do banco', async () => {
-    mockManager.findOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
     mockManager.save.mockImplementationOnce((val) => Promise.resolve(val));
 
     await useCase.execute('1', { totalQuantity: 100, name: 'Editado' }, 'user-1', UserRole.EVENT_CREATOR);
@@ -81,14 +94,14 @@ describe('UpdateTicketTypeUseCase', () => {
   });
 
   it('deve lançar BadRequestException se quantidade for menor que ingressos já vendidos', async () => {
-    mockManager.findOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
 
     await expect(useCase.execute('1', { totalQuantity: 15 }, 'user-1', UserRole.EVENT_CREATOR)).rejects.toThrow(BadRequestException);
     expect(mockCacheService.del).not.toHaveBeenCalled();
   });
 
   it('deve lançar NotFoundException se o lote não existir', async () => {
-    mockManager.findOne.mockResolvedValueOnce(null);
+    mockQueryBuilder.getOne.mockResolvedValueOnce(null);
 
     await expect(useCase.execute('1', { name: 'Teste' }, 'user-1', UserRole.EVENT_CREATOR)).rejects.toThrow(NotFoundException);
   });

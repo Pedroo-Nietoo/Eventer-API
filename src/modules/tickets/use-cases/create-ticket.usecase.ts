@@ -16,15 +16,20 @@ import { DispatchTicketEmailUseCase } from './dispatch-ticket-email.usecase';
 import { GenerateTicketTokenService } from '@services/generate-ticket-token.service';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { CacheService } from '@infra/redis/services/cache.service';
+import { CreateTicketTypeUseCase } from '@ticket-types/use-cases/create-ticket-type.usecase';
 
 @Injectable()
 export class CreateTicketUseCase {
-  private readonly logger = new Logger(CreateTicketUseCase.name);
+  private readonly logger = new Logger(CreateTicketTypeUseCase.name);
 
   constructor(
     private readonly dataSource: DataSource,
     private readonly generateTicketTokenService: GenerateTicketTokenService,
     private readonly dispatchTicketEmailUseCase: DispatchTicketEmailUseCase,
+    private readonly ticketTypesRepository: TicketTypesRepository,
+    private readonly cacheService: CacheService,
   ) { }
 
   async execute(
@@ -48,13 +53,19 @@ export class CreateTicketUseCase {
         select: {
           id: true,
           price: true,
-          event: { id: true, organizerId: true },
+          event: { id: true, organizerId: true, slug: true },
         },
       });
 
       if (!ticketType) {
         throw new NotFoundException('O lote de ingressos informado não existe.');
       }
+
+      await this.ticketTypesRepository.decrementStock(
+        dto.ticketTypeId,
+        quantity,
+        queryRunner.manager
+      );
 
       if (dto.eventId !== ticketType.event.id) {
         throw new BadRequestException(
@@ -91,6 +102,14 @@ export class CreateTicketUseCase {
       savedTickets = await queryRunner.manager.save(ticketsToCreate);
 
       await queryRunner.commitTransaction();
+
+      await Promise.all([
+        this.cacheService.del(`ticket-types:id:${dto.ticketTypeId}`),
+        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(`events:id:${ticketType.event.id}`),
+        this.cacheService.delByPattern('events:list:*'),
+      ]);
+
     } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
 

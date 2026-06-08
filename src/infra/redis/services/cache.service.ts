@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 
 @Injectable()
 export class CacheService {
-  constructor(@Inject('REDIS') private readonly redis: Redis) {}
+  constructor(@Inject('REDIS') private readonly redis: Redis) { }
 
   async get<T>(key: string): Promise<T | null> {
     const data = await this.redis.get(key);
@@ -22,9 +22,17 @@ export class CacheService {
   }
 
   async delByPattern(pattern: string): Promise<void> {
-    const keys = await this.redis.keys(pattern);
-    if (keys.length > 0) {
-      await this.redis.del(...keys);
-    }
+    const stream = this.redis.scanStream({ match: pattern, count: 100 });
+
+    stream.on('data', async (keys: string[]) => {
+      if (keys.length > 0) {
+        await this.redis.del(...keys);
+      }
+    });
+
+    return new Promise((resolve, reject) => {
+      stream.on('end', resolve);
+      stream.on('error', reject);
+    });
   }
 }

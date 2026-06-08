@@ -4,16 +4,11 @@ import { DataSource } from 'typeorm';
 import { TicketStatus } from '@tickets/entities/ticket.entity';
 import { BadRequestException, InternalServerErrorException, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { CacheService } from '@infra/redis/services/cache.service';
 
 describe('DeleteTicketUseCase', () => {
  let useCase: DeleteTicketUseCase;
-
- const mockQueryBuilder = {
-  update: jest.fn().mockReturnThis(),
-  set: jest.fn().mockReturnThis(),
-  where: jest.fn().mockReturnThis(),
-  execute: jest.fn().mockResolvedValue({}),
- };
 
  const mockQueryRunner = {
   connect: jest.fn(),
@@ -23,7 +18,6 @@ describe('DeleteTicketUseCase', () => {
   release: jest.fn(),
   manager: {
    update: jest.fn(),
-   createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
   },
  };
 
@@ -36,11 +30,22 @@ describe('DeleteTicketUseCase', () => {
   createQueryRunner: jest.fn().mockReturnValue(mockQueryRunner),
  };
 
+ const mockTicketTypesRepo = {
+  incrementStock: jest.fn(),
+ };
+
+ const mockCacheService = {
+  del: jest.fn(),
+  delByPattern: jest.fn(),
+ };
+
  beforeEach(async () => {
   const module: TestingModule = await Test.createTestingModule({
    providers: [
     DeleteTicketUseCase,
     { provide: DataSource, useValue: mockDataSource },
+    { provide: TicketTypesRepository, useValue: mockTicketTypesRepo },
+    { provide: CacheService, useValue: mockCacheService },
    ],
   }).compile();
 
@@ -58,18 +63,25 @@ describe('DeleteTicketUseCase', () => {
    id: ticketId,
    status: TicketStatus.VALID,
    user: { id: userId },
-   ticketType: { id: 'type-1', event: { organizerId: 'org-1' } },
+   ticketType: { id: 'type-1', event: { id: 'e1', organizerId: 'org-1' } },
   };
 
   it('deve realizar exclusão (cancelamento) com sucesso se for o dono', async () => {
    mockTicketRepo.findOne.mockResolvedValueOnce(mockTicket);
    await useCase.execute(ticketId, userId, UserRole.USER);
 
+   expect(mockTicketTypesRepo.incrementStock).toHaveBeenCalledWith(
+    'type-1',
+    1,
+    mockQueryRunner.manager,
+   );
    expect(mockQueryRunner.manager.update).toHaveBeenCalledWith(
     expect.anything(),
     { id: ticketId },
     { status: TicketStatus.CANCELLED }
    );
+   expect(mockCacheService.del).toHaveBeenCalled();
+   expect(mockCacheService.delByPattern).toHaveBeenCalled();
   });
 
   it('deve lançar ForbiddenException se não for dono, organizador ou ADMIN', async () => {
@@ -95,7 +107,7 @@ describe('DeleteTicketUseCase', () => {
 
   it('deve lançar InternalServerErrorException em falha do banco', async () => {
    mockTicketRepo.findOne.mockResolvedValueOnce(mockTicket);
-   mockQueryBuilder.execute.mockRejectedValueOnce(new Error('Fatal'));
+   mockQueryRunner.manager.update.mockRejectedValueOnce(new Error('Fatal'));
 
    await expect(useCase.execute(ticketId, userId, UserRole.USER)).rejects.toThrow(InternalServerErrorException);
   });

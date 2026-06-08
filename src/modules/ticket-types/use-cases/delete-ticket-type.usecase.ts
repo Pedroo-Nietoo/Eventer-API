@@ -48,6 +48,9 @@ export class DeleteTicketTypeUseCase {
     await Promise.all([
       this.cacheService.del(`ticket-types:id:${id}`),
       this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.del(`events:id:${ticketType.event.id}`),
+      this.cacheService.del(`events:slug:${ticketType.event.slug}`),
+      this.cacheService.delByPattern('events:list:*'),
     ]);
   }
 }

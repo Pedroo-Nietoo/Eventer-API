@@ -13,12 +13,18 @@ import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { TicketMapper } from '@tickets/mappers/ticket.mapper';
 import { TicketResponseDto } from '@tickets/dto/ticket-response.dto';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { CacheService } from '@infra/redis/services/cache.service';
 
 @Injectable()
 export class UpdateTicketUseCase {
   private readonly logger = new Logger(UpdateTicketUseCase.name);
 
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly ticketTypesRepository: TicketTypesRepository,
+    private readonly cacheService: CacheService,
+  ) { }
 
   async execute(
     id: string,
@@ -30,6 +36,9 @@ export class UpdateTicketUseCase {
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
+    let eventIdToInvalidate: string | undefined;
+    const ticketTypesToInvalidate = new Set<string>();
+
     try {
       const ticket = await queryRunner.manager.findOne(Ticket, {
         where: { id },
@@ -39,6 +48,9 @@ export class UpdateTicketUseCase {
       if (!ticket) {
         throw new NotFoundException('Ingresso não encontrado para atualização.');
       }
+
+      eventIdToInvalidate = ticket.ticketType?.event?.id;
+      ticketTypesToInvalidate.add(ticket.ticketType.id);
 
       const isOwner = ticket.user?.id === userId;
       const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
@@ -51,40 +63,31 @@ export class UpdateTicketUseCase {
         dto.status === TicketStatus.CANCELLED &&
         ticket.status !== TicketStatus.CANCELLED
       ) {
-        await queryRunner.manager
-          .createQueryBuilder()
-          .update(TicketType)
-          .set({ availableQuantity: () => 'available_quantity + 1' })
-          .where('id = :id', { id: ticket.ticketType.id })
-          .execute();
+        await this.ticketTypesRepository.incrementStock(
+          ticket.ticketType.id,
+          1,
+          queryRunner.manager
+        );
       }
 
       if (
         ticket.status === TicketStatus.CANCELLED &&
         dto.status === TicketStatus.VALID
       ) {
-        const updateResult = await queryRunner.manager
-          .createQueryBuilder()
-          .update(TicketType)
-          .set({ availableQuantity: () => 'available_quantity - 1' })
-          .where('id = :id AND available_quantity > 0', {
-            id: ticket.ticketType.id,
-          })
-          .execute();
-
-        if (updateResult.affected === 0) {
-          throw new BadRequestException('Não há estoque disponível para reativar este ingresso.');
-        }
+        await this.ticketTypesRepository.decrementStock(
+          ticket.ticketType.id,
+          1,
+          queryRunner.manager
+        );
       }
 
       if (dto.ticketTypeId && dto.ticketTypeId !== ticket.ticketType.id) {
         if (ticket.status !== TicketStatus.CANCELLED) {
-          await queryRunner.manager
-            .createQueryBuilder()
-            .update(TicketType)
-            .set({ availableQuantity: () => 'available_quantity + 1' })
-            .where('id = :id', { id: ticket.ticketType.id })
-            .execute();
+          await this.ticketTypesRepository.incrementStock(
+            ticket.ticketType.id,
+            1,
+            queryRunner.manager
+          );
         }
 
         const newTicketType = await queryRunner.manager.findOne(TicketType, {
@@ -100,21 +103,16 @@ export class UpdateTicketUseCase {
           throw new BadRequestException('Não é possível transferir um ingresso para um evento diferente.');
         }
 
+        ticketTypesToInvalidate.add(newTicketType.id);
+
         const targetStatus = dto.status || ticket.status;
 
         if (targetStatus !== TicketStatus.CANCELLED) {
-          const updateResult = await queryRunner.manager
-            .createQueryBuilder()
-            .update(TicketType)
-            .set({ availableQuantity: () => 'available_quantity - 1' })
-            .where('id = :id AND available_quantity > 0', {
-              id: dto.ticketTypeId,
-            })
-            .execute();
-
-          if (updateResult.affected === 0) {
-            throw new BadRequestException('O novo lote selecionado não possui estoque disponível.');
-          }
+          await this.ticketTypesRepository.decrementStock(
+            dto.ticketTypeId,
+            1,
+            queryRunner.manager
+          );
         }
 
         ticket.ticketType = { id: dto.ticketTypeId } as TicketType;
@@ -135,6 +133,16 @@ export class UpdateTicketUseCase {
       }
 
       await queryRunner.commitTransaction();
+
+      const invalidationPromises = Array.from(ticketTypesToInvalidate).map(ttId =>
+        this.cacheService.del(`ticket-types:id:${ttId}`)
+      );
+      invalidationPromises.push(
+        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(`events:id:${eventIdToInvalidate}`),
+        this.cacheService.delByPattern('events:list:*')
+      );
+      await Promise.all(invalidationPromises);
 
       return TicketMapper.toResponse(updatedTicket);
     } catch (error: unknown) {

@@ -6,6 +6,8 @@ import { DispatchTicketEmailUseCase } from './dispatch-ticket-email.usecase';
 import { TicketMapper } from '@tickets/mappers/ticket.mapper';
 import { BadRequestException, InternalServerErrorException, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { CacheService } from '@infra/redis/services/cache.service';
 
 describe('CreateTicketUseCase', () => {
  let useCase: CreateTicketUseCase;
@@ -35,6 +37,15 @@ describe('CreateTicketUseCase', () => {
   execute: jest.fn(),
  };
 
+ const mockTicketTypesRepo = {
+  decrementStock: jest.fn(),
+ };
+
+ const mockCacheService = {
+  del: jest.fn(),
+  delByPattern: jest.fn(),
+ };
+
  beforeEach(async () => {
   const module: TestingModule = await Test.createTestingModule({
    providers: [
@@ -42,6 +53,8 @@ describe('CreateTicketUseCase', () => {
     { provide: DataSource, useValue: mockDataSource },
     { provide: GenerateTicketTokenService, useValue: mockGenerateTicketTokenService },
     { provide: DispatchTicketEmailUseCase, useValue: mockDispatchTicketEmailUseCase },
+    { provide: TicketTypesRepository, useValue: mockTicketTypesRepo },
+    { provide: CacheService, useValue: mockCacheService },
    ],
   }).compile();
 
@@ -64,6 +77,7 @@ describe('CreateTicketUseCase', () => {
 
   it('deve emitir ingressos com sucesso e disparar e-mails (Admin/Dono)', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
    mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
 
@@ -75,8 +89,13 @@ describe('CreateTicketUseCase', () => {
 
    const result = await useCase.execute(dto, userId, 1, userId, UserRole.EVENT_CREATOR);
 
+   expect(mockTicketTypesRepo.decrementStock).toHaveBeenCalledWith('type-1', 1, mockQueryRunner.manager);
    expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+   expect(mockCacheService.del).toHaveBeenCalled();
+   expect(mockCacheService.delByPattern).toHaveBeenCalled();
    expect(result).toHaveLength(1);
+
+   mapperSpy.mockRestore();
   });
 
   it('deve lançar ForbiddenException se não for Admin e nem dono do evento', async () => {
@@ -84,6 +103,7 @@ describe('CreateTicketUseCase', () => {
     ...mockTicketType,
     event: { id: 'event-1', organizerId: 'outro-organizador' },
    });
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
 
    await expect(useCase.execute(dto, userId, 1, userId, UserRole.EVENT_CREATOR)).rejects.toThrow(ForbiddenException);
    expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
@@ -94,6 +114,7 @@ describe('CreateTicketUseCase', () => {
     ...mockTicketType,
     event: { id: 'event-1', organizerId: 'outro-organizador' },
    });
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'tok' });
    mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
    mockQueryRunner.manager.save.mockResolvedValueOnce([{ id: 't-1' }]);
@@ -104,6 +125,7 @@ describe('CreateTicketUseCase', () => {
 
   it('deve lançar BadRequestException se o evento do DTO não for o do lote', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
    const invalidDto = { ...dto, eventId: 'event-errado' };
 
    await expect(useCase.execute(invalidDto, userId)).rejects.toThrow(BadRequestException);
@@ -113,10 +135,12 @@ describe('CreateTicketUseCase', () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(null);
 
    await expect(useCase.execute(dto, userId)).rejects.toThrow(NotFoundException);
+   expect(mockTicketTypesRepo.decrementStock).not.toHaveBeenCalled();
   });
 
   it('deve tratar erro de Unique Constraint (23505) como BadRequest', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
 
    mockQueryRunner.manager.save.mockRejectedValueOnce({ code: '23505' });
@@ -126,6 +150,7 @@ describe('CreateTicketUseCase', () => {
 
   it('deve tratar erro genérico como InternalServerErrorException', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
    mockQueryRunner.manager.save.mockRejectedValueOnce(new Error('Fatal Error'));
 

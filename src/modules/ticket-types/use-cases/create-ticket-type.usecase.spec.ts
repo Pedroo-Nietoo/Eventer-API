@@ -12,7 +12,7 @@ describe('CreateTicketTypeUseCase', () => {
 
  const mockManager = { findOne: jest.fn() };
  const mockTicketTypesRepository = { create: jest.fn(), save: jest.fn(), manager: mockManager };
- const mockCacheService = { delByPattern: jest.fn() };
+ const mockCacheService = { del: jest.fn(), delByPattern: jest.fn() };
 
  beforeEach(async () => {
   const module: TestingModule = await Test.createTestingModule({
@@ -31,7 +31,7 @@ describe('CreateTicketTypeUseCase', () => {
 
  const mockDto: CreateTicketTypeDto = { name: 'VIP', price: 250, totalQuantity: 100, eventId: '123' };
  const mockEntity = { ...mockDto, id: 't-1' };
- const mockEvent = { id: '123', organizerId: 'user-1' };
+ const mockEvent = { id: '123', slug: 'evento-teste', organizerId: 'user-1' };
 
  it('deve criar, invalidar cache e retornar a entidade quando o usuário é o dono do evento', async () => {
   mockManager.findOne.mockResolvedValueOnce(mockEvent);
@@ -42,6 +42,9 @@ describe('CreateTicketTypeUseCase', () => {
   const result = await useCase.execute(mockDto, 'user-1', UserRole.EVENT_CREATOR);
 
   expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:list:*');
+  expect(mockCacheService.del).toHaveBeenCalledWith('events:id:123');
+  expect(mockCacheService.del).toHaveBeenCalledWith('events:slug:evento-teste');
+  expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');
   expect(result.id).toBe('t-1');
  });
 

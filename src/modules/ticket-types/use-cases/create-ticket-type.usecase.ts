@@ -48,7 +48,14 @@ export class CreateTicketTypeUseCase {
 
     try {
       const saved = await this.ticketTypesRepository.save(ticketType);
-      await this.cacheService.delByPattern('ticket-types:list:*');
+
+      await Promise.all([
+        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(`events:id:${event.id}`),
+        this.cacheService.del(`events:slug:${event.slug}`),
+        this.cacheService.delByPattern('events:list:*'),
+      ]);
+
       return TicketTypeMapper.toResponse(saved);
     } catch (error: unknown) {
       const dbError = error as DatabaseError;

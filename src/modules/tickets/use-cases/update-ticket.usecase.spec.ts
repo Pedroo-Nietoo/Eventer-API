@@ -4,16 +4,11 @@ import { DataSource } from 'typeorm';
 import { TicketStatus } from '@tickets/entities/ticket.entity';
 import { BadRequestException, InternalServerErrorException, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@common/enums/role.enum';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { CacheService } from '@infra/redis/services/cache.service';
 
 describe('UpdateTicketUseCase', () => {
   let useCase: UpdateTicketUseCase;
-
-  const mockQueryBuilder = {
-    update: jest.fn().mockReturnThis(),
-    set: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-    execute: jest.fn().mockResolvedValue({ affected: 1 }),
-  };
 
   const mockQueryRunner = {
     connect: jest.fn(),
@@ -24,7 +19,6 @@ describe('UpdateTicketUseCase', () => {
     manager: {
       findOne: jest.fn(),
       save: jest.fn(),
-      createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder),
     },
   };
 
@@ -32,11 +26,23 @@ describe('UpdateTicketUseCase', () => {
     createQueryRunner: jest.fn().mockReturnValue(mockQueryRunner),
   };
 
+  const mockTicketTypesRepo = {
+    incrementStock: jest.fn(),
+    decrementStock: jest.fn(),
+  };
+
+  const mockCacheService = {
+    del: jest.fn(),
+    delByPattern: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UpdateTicketUseCase,
         { provide: DataSource, useValue: mockDataSource },
+        { provide: TicketTypesRepository, useValue: mockTicketTypesRepo },
+        { provide: CacheService, useValue: mockCacheService },
       ],
     }).compile();
 
@@ -65,6 +71,7 @@ describe('UpdateTicketUseCase', () => {
       const result = await useCase.execute(ticketId, { status: TicketStatus.USED }, userId, UserRole.USER);
 
       expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+      expect(mockCacheService.delByPattern).toHaveBeenCalled();
       expect(result).toBeDefined();
     });
 
@@ -77,17 +84,23 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve reativar um ingresso cancelado diminuindo o estoque', async () => {
       const ticket = createMockTicket(TicketStatus.CANCELLED);
-      mockQueryRunner.manager.findOne.mockResolvedValue(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
 
       await useCase.execute(ticketId, { status: TicketStatus.VALID }, userId, UserRole.USER);
 
-      expect(mockQueryBuilder.execute).toHaveBeenCalled();
+      expect(mockTicketTypesRepo.decrementStock).toHaveBeenCalledWith(
+        'type-1',
+        1,
+        mockQueryRunner.manager,
+      );
     });
 
     it('deve lançar BadRequestException ao tentar reativar sem estoque (affected === 0)', async () => {
       const ticket = createMockTicket(TicketStatus.CANCELLED);
       mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
-      mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 0 });
+
+      mockTicketTypesRepo.decrementStock.mockRejectedValueOnce(new BadRequestException('Ingressos insuficientes'));
 
       await expect(useCase.execute(ticketId, { status: TicketStatus.VALID }, userId, UserRole.USER))
         .rejects.toThrow(BadRequestException);
