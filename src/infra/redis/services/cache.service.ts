@@ -24,9 +24,9 @@ export class CacheService {
   async delByPattern(pattern: string): Promise<void> {
     const stream = this.redis.scanStream({ match: pattern, count: 100 });
 
-    stream.on('data', async (keys: string[]) => {
+    stream.on('data', (keys: string[]) => {
       if (keys.length > 0) {
-        await this.redis.del(...keys);
+        this.redis.del(...keys).catch(() => {});
       }
     });
 
