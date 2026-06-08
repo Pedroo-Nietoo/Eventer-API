@@ -19,12 +19,14 @@ import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { TicketEmailProcessor } from './queue/ticket-email.processor';
+import { TicketTypeModule } from '@ticket-types/ticket-type.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Ticket]),
     ConfigModule,
     EventsModule,
+    TicketTypeModule,
     BullModule.registerQueue({
       name: 'mail-queue',
     }),
@@ -50,4 +52,4 @@ import { TicketEmailProcessor } from './queue/ticket-email.processor';
   ],
   exports: [TicketsRepository, CreateTicketUseCase],
 })
-export class TicketsModule {}
+export class TicketsModule { }
