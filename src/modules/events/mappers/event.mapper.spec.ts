@@ -14,6 +14,7 @@ describe('EventMapper', () => {
     description: 'Descrição do evento',
     coverImageUrl: 'https://img.com/capa.jpg',
     isAgeRestricted: false,
+    requiresDocument: false,
     eventDate: baseDate,
     createdAt: baseDate,
     location: {
@@ -32,6 +33,7 @@ describe('EventMapper', () => {
     description: 'Descrição do evento',
     coverImageUrl: 'https://img.com/capa.jpg',
     isAgeRestricted: false,
+    requiresDocument: false,
     eventDate: baseDate,
     createdAt: baseDate,
     location: {
@@ -84,6 +86,7 @@ describe('EventMapper', () => {
     description: 'Perto de você',
     coverImageUrl: 'img.jpg',
     isAgeRestricted: false,
+    requiresDocument: false,
     eventDate: baseDate,
     createdAt: baseDate,
     latitude: '-27.595',
@@ -101,6 +104,7 @@ describe('EventMapper', () => {
     description: 'Perto de você',
     coverImageUrl: 'img.jpg',
     isAgeRestricted: false,
+    requiresDocument: false,
     eventDate: baseDate,
     createdAt: baseDate,
     location: {

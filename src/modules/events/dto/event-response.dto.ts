@@ -25,6 +25,12 @@ export class EventResponseDto {
   })
   isAgeRestricted!: boolean;
 
+  @ApiProperty({
+    example: false,
+    description: 'Se true, o evento requer apresentação de documento',
+  })
+  requiresDocument!: boolean;
+
   @ApiProperty({ example: '2026-12-31T21:00:00Z' })
   eventDate!: Date;
 

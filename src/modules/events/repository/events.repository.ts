@@ -27,6 +27,7 @@ export class EventsRepository extends BaseRepository<Event> {
         'event.description AS description',
         'event.coverImageUrl AS "coverImageUrl"',
         'event.isAgeRestricted AS "isAgeRestricted"',
+        'event.requiresDocument AS "requiresDocument"',
         'event.eventDate AS "eventDate"',
         'event.createdAt AS "createdAt"',
       ])

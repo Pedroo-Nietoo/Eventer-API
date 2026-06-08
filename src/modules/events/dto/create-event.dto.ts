@@ -34,6 +34,14 @@ export class CreateEventDto {
   @IsBoolean()
   isAgeRestricted!: boolean;
 
+  @ApiProperty({
+    example: false,
+    description: 'Se true, o evento requer apresentação de documento',
+  })
+  @IsBoolean()
+  @IsBoolean()
+  requiresDocument!: boolean;
+
   @ApiProperty({ example: '2026-12-31T21:00:00Z' })
   @IsString()
   @IsDateString()

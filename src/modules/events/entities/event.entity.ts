@@ -34,6 +34,9 @@ export class Event {
   @Column({ name: 'is_age_restricted', type: 'boolean', default: false })
   isAgeRestricted!: boolean;
 
+  @Column({ name: 'requires_document', type: 'boolean', default: false })
+  requiresDocument!: boolean;
+
   @Column({ type: 'timestamp' })
   eventDate!: Date;
 
