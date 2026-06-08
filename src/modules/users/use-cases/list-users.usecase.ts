@@ -11,7 +11,7 @@ import { User } from '@users/entities/user.entity';
 
 @Injectable()
 export class ListUsersUseCase {
-  constructor(private readonly usersRepository: UsersRepository) { }
+  constructor(private readonly usersRepository: UsersRepository) {}
 
   async execute(
     paginationDto: PaginationDto,
@@ -21,7 +21,9 @@ export class ListUsersUseCase {
     const skip = (page - 1) * limit;
 
     const whereOptions: FindOptionsWhere<User> =
-      currentUser.role === UserRole.ADMIN ? {} : { role: UserRole.EVENT_CREATOR };
+      currentUser.role === UserRole.ADMIN
+        ? {}
+        : { role: UserRole.EVENT_CREATOR };
 
     const [users, total] = await this.usersRepository.findPaginated(
       skip,

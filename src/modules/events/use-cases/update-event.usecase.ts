@@ -23,7 +23,7 @@ export class UpdateEventUseCase {
   constructor(
     private readonly eventsRepository: EventsRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     id: string,

@@ -20,7 +20,7 @@ export class DeleteTicketUseCase {
     private readonly dataSource: DataSource,
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(id: string, userId: string, role: UserRole): Promise<void> {
     const ticketRepo = this.dataSource.getRepository(Ticket);
@@ -38,7 +38,9 @@ export class DeleteTicketUseCase {
     const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
 
     if (role !== UserRole.ADMIN && !isOwner && !isOrganizer) {
-      throw new ForbiddenException('Você não tem permissão para excluir este ingresso.');
+      throw new ForbiddenException(
+        'Você não tem permissão para excluir este ingresso.',
+      );
     }
 
     if (ticket.status === TicketStatus.CANCELLED) {
@@ -76,16 +78,22 @@ export class DeleteTicketUseCase {
         this.cacheService.del(`events:id:${ticket.ticketType.event?.id}`),
         this.cacheService.delByPattern('events:list:*'),
       ]);
-
     } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
 
-      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-      const errorStack = error instanceof Error ? error.stack : 'Sem stack trace';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Erro desconhecido';
+      const errorStack =
+        error instanceof Error ? error.stack : 'Sem stack trace';
 
-      this.logger.error(`Erro ao remover o ingresso ${id}: ${errorMessage}`, errorStack);
+      this.logger.error(
+        `Erro ao remover o ingresso ${id}: ${errorMessage}`,
+        errorStack,
+      );
 
-      throw new InternalServerErrorException('Falha interna ao tentar cancelar e remover o ingresso.');
+      throw new InternalServerErrorException(
+        'Falha interna ao tentar cancelar e remover o ingresso.',
+      );
     } finally {
       await queryRunner.release();
     }

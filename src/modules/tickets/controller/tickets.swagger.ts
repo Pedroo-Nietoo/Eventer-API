@@ -40,7 +40,8 @@ export const SwaggerTicketController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Apenas Administradores e o Organizador do evento podem emitir ingressos avulsos.',
+        description:
+          'Acesso negado. Apenas Administradores e o Organizador do evento podem emitir ingressos avulsos.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno no servidor.',
@@ -65,7 +66,8 @@ export const SwaggerTicketController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Apenas Administradores e o Organizador do evento podem validar os ingressos.',
+        description:
+          'Acesso negado. Apenas Administradores e o Organizador do evento podem validar os ingressos.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -91,7 +93,8 @@ export const SwaggerTicketController = {
         example: 20,
       }),
       ApiOkResponse({
-        description: 'Lista recuperada. Administradores veem todos os ingressos, usuários veem apenas os próprios.',
+        description:
+          'Lista recuperada. Administradores veem todos os ingressos, usuários veem apenas os próprios.',
         schema: {
           properties: {
             data: {
@@ -129,7 +132,8 @@ export const SwaggerTicketController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
+        description:
+          'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -153,7 +157,8 @@ export const SwaggerTicketController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
+        description:
+          'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -175,7 +180,8 @@ export const SwaggerTicketController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
+        description:
+          'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',

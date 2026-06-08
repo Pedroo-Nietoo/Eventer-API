@@ -10,7 +10,7 @@ import { Ticket } from '@tickets/entities/ticket.entity';
 
 @Injectable()
 export class ListTicketsUseCase {
-  constructor(private readonly ticketsRepository: TicketsRepository) { }
+  constructor(private readonly ticketsRepository: TicketsRepository) {}
 
   async execute(
     paginationDto: PaginationDto,

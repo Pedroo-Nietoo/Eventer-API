@@ -23,7 +23,10 @@ import { ListUsersUseCase } from '@users/use-cases/list-users.usecase';
 import { DeleteUserUseCase } from '@users/use-cases/delete-user.usecase';
 import { SwaggerUserController as Doc } from './users.swagger';
 import { RolesGuard } from '@common/guards/roles.guard';
-import { CurrentUser, type AuthenticatedUser } from '@common/decorators/current-user.decorator';
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from '@common/decorators/current-user.decorator';
 
 @Doc.Main()
 @UseGuards(RolesGuard)
@@ -72,7 +75,6 @@ export class UsersController {
     return this.updateUserUseCase.execute(id, dto, user);
   }
 
-  //todo verificar porquê users com DeletedAt preenchido ainda estão presentes no sistema
   @Doc.Delete()
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

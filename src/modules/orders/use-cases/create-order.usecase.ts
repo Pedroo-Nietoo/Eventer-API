@@ -21,7 +21,7 @@ export class CreateOrderUseCase {
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly stripeService: StripeService,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
   async execute(userId: string, dto: CreateOrderDto) {
     const { ticketTypeId, quantity } = dto;

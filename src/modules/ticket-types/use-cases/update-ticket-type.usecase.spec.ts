@@ -35,7 +35,6 @@ describe('UpdateTicketTypeUseCase', () => {
     }).compile();
     useCase = module.get<UpdateTicketTypeUseCase>(UpdateTicketTypeUseCase);
 
-    // Garantir que o Mapper retorne o objeto manipulado para a validação do id do evento
     jest.spyOn(TicketTypeMapper, 'toResponse').mockImplementation((val: any) => val);
   });
 

@@ -48,7 +48,8 @@ export const SwaggerUserController = {
       ApiExtraModels(UserResponseDto),
       ApiOperation({
         summary: 'Lista usuários paginados',
-        description: 'Retorna uma lista de usuários. Usuários comuns e Criadores receberão apenas perfis de EVENT_CREATORS. Administradores receberão todos.',
+        description:
+          'Retorna uma lista de usuários. Usuários comuns e Criadores receberão apenas perfis de EVENT_CREATORS. Administradores receberão todos.',
       }),
       ApiQuery({
         name: 'page',
@@ -94,12 +95,14 @@ export const SwaggerUserController = {
     applyDecorators(
       ApiOperation({
         summary: 'Busca o perfil de um usuário pelo ID',
-        description: 'Permite buscar o perfil de um EVENT_CREATOR ou o próprio perfil. ADMINs podem buscar o perfil de qualquer usuário.'
+        description:
+          'Permite buscar o perfil de um EVENT_CREATOR ou o próprio perfil. ADMINs podem buscar o perfil de qualquer usuário.',
       }),
       ApiOkResponse({ type: UserResponseDto }),
       ApiNotFoundResponse({ description: 'Usuário não encontrado.' }),
       ApiForbiddenResponse({
-        description: 'Acesso negado ao tentar ver perfil de um usuário privado (USER).',
+        description:
+          'Acesso negado ao tentar ver perfil de um usuário privado (USER).',
       }),
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
@@ -125,7 +128,8 @@ export const SwaggerUserController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você só pode atualizar o seu próprio perfil.',
+        description:
+          'Acesso negado. Você só pode atualizar o seu próprio perfil.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -145,7 +149,8 @@ export const SwaggerUserController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você só pode excluir o seu próprio perfil.',
+        description:
+          'Acesso negado. Você só pode excluir o seu próprio perfil.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',

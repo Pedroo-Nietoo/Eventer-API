@@ -21,7 +21,7 @@ export class CreateTicketTypeUseCase {
   constructor(
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     dto: CreateTicketTypeDto,
@@ -33,11 +33,15 @@ export class CreateTicketTypeUseCase {
     });
 
     if (!event) {
-      throw new NotFoundException('O evento informado não existe na base de dados.');
+      throw new NotFoundException(
+        'O evento informado não existe na base de dados.',
+      );
     }
 
     if (event.organizerId !== userId && userRole !== UserRole.ADMIN) {
-      throw new ForbiddenException('Você não tem permissão para criar lotes neste evento.');
+      throw new ForbiddenException(
+        'Você não tem permissão para criar lotes neste evento.',
+      );
     }
 
     const ticketType = this.ticketTypesRepository.create({

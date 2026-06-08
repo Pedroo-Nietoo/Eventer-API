@@ -30,7 +30,7 @@ export class CreateTicketUseCase {
     private readonly dispatchTicketEmailUseCase: DispatchTicketEmailUseCase,
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     dto: CreateTicketDto,
@@ -58,13 +58,15 @@ export class CreateTicketUseCase {
       });
 
       if (!ticketType) {
-        throw new NotFoundException('O lote de ingressos informado não existe.');
+        throw new NotFoundException(
+          'O lote de ingressos informado não existe.',
+        );
       }
 
       await this.ticketTypesRepository.decrementStock(
         dto.ticketTypeId,
         quantity,
-        queryRunner.manager
+        queryRunner.manager,
       );
 
       if (dto.eventId !== ticketType.event.id) {
@@ -109,7 +111,6 @@ export class CreateTicketUseCase {
         this.cacheService.del(`events:id:${ticketType.event.id}`),
         this.cacheService.delByPattern('events:list:*'),
       ]);
-
     } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
 
@@ -128,7 +129,9 @@ export class CreateTicketUseCase {
       }
 
       if (dbError?.code === '23505') {
-        throw new BadRequestException('Já existe um registro com este QR Code.');
+        throw new BadRequestException(
+          'Já existe um registro com este QR Code.',
+        );
       }
 
       this.logger.error(

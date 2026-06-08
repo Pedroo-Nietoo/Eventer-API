@@ -13,7 +13,7 @@ export class CompleteOrderUseCase {
     private readonly ordersRepository: OrdersRepository,
     private readonly dataSource: DataSource,
     private readonly createTicketUseCase: CreateTicketUseCase,
-  ) { }
+  ) {}
 
   async execute(orderId: string): Promise<void> {
     const order = await this.ordersRepository.findById(orderId);
@@ -70,7 +70,6 @@ export class CompleteOrderUseCase {
         );
         throw error;
       }
-
     } catch (error) {
       this.logger.error(
         `Erro durante a fase de emissão de bilhetes do pedido ${orderId}:`,
@@ -81,6 +80,8 @@ export class CompleteOrderUseCase {
       await queryRunner.release();
     }
 
-    this.logger.log(`Processo de emissão finalizado para o pedido ${orderId}. Foram emitidos ${order.quantity} ingressos.`);
+    this.logger.log(
+      `Processo de emissão finalizado para o pedido ${orderId}. Foram emitidos ${order.quantity} ingressos.`,
+    );
   }
 }

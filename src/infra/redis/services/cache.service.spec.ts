@@ -1,14 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CacheService } from './cache.service';
+import { EventEmitter } from 'events';
 
 describe('CacheService', () => {
   let service: CacheService;
+  let mockStream: EventEmitter;
 
   const mockRedis = {
     get: jest.fn(),
     set: jest.fn(),
     del: jest.fn(),
-    keys: jest.fn(),
+    scanStream: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -23,6 +25,9 @@ describe('CacheService', () => {
     }).compile();
 
     service = module.get<CacheService>(CacheService);
+
+    mockStream = new EventEmitter();
+    mockRedis.scanStream.mockReturnValue(mockStream);
   });
 
   afterEach(() => {
@@ -88,23 +93,39 @@ describe('CacheService', () => {
   });
 
   describe('delByPattern', () => {
-    it('deve buscar as chaves pelo padrão e deletá-las se encontrar alguma', async () => {
+    it('deve buscar as chaves pelo padrão (scanStream) e deletá-las se encontrar alguma', async () => {
       const mockKeys = ['events:list:1:20', 'events:list:2:20'];
-      mockRedis.keys.mockResolvedValueOnce(mockKeys);
 
-      await service.delByPattern('events:list:*');
+      const promise = service.delByPattern('events:list:*');
 
-      expect(mockRedis.keys).toHaveBeenCalledWith('events:list:*');
+      mockStream.emit('data', mockKeys);
+      mockStream.emit('end');
+
+      await promise;
+
+      expect(mockRedis.scanStream).toHaveBeenCalledWith({ match: 'events:list:*', count: 100 });
       expect(mockRedis.del).toHaveBeenCalledWith(...mockKeys);
     });
 
-    it('não deve chamar a função del do Redis se nenhuma chave bater com o padrão', async () => {
-      mockRedis.keys.mockResolvedValueOnce([]);
+    it('não deve chamar a função del do Redis se nenhuma chave bater com o padrão (array vazio)', async () => {
+      const promise = service.delByPattern('events:list:*');
 
-      await service.delByPattern('events:list:*');
+      mockStream.emit('data', []);
+      mockStream.emit('end');
 
-      expect(mockRedis.keys).toHaveBeenCalledWith('events:list:*');
+      await promise;
+
+      expect(mockRedis.scanStream).toHaveBeenCalledWith({ match: 'events:list:*', count: 100 });
       expect(mockRedis.del).not.toHaveBeenCalled();
+    });
+
+    it('deve rejeitar a promise caso ocorra um erro no stream', async () => {
+      const promise = service.delByPattern('events:list:*');
+
+      const streamError = new Error('Erro interno no Redis Stream');
+      mockStream.emit('error', streamError);
+
+      await expect(promise).rejects.toThrow('Erro interno no Redis Stream');
     });
   });
 });

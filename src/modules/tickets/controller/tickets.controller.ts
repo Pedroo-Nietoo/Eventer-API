@@ -39,7 +39,7 @@ export class TicketsController {
     private readonly findTicketUseCase: FindTicketUseCase,
     private readonly updateTicketUseCase: UpdateTicketUseCase,
     private readonly deleteTicketUseCase: DeleteTicketUseCase,
-  ) { }
+  ) {}
 
   @Doc.Create()
   @Roles({ allow: [UserRole.ADMIN, UserRole.EVENT_CREATOR] })
@@ -49,7 +49,13 @@ export class TicketsController {
     @CurrentUser('id') userId: string,
     @CurrentUser('role') role: UserRole,
   ) {
-    return this.createTicketUseCase.execute(createTicketDto, userId, 1, userId, role);
+    return this.createTicketUseCase.execute(
+      createTicketDto,
+      userId,
+      1,
+      userId,
+      role,
+    );
   }
 
   @Doc.Validate()
@@ -61,7 +67,11 @@ export class TicketsController {
     @CurrentUser('id') userId: string,
     @CurrentUser('role') role: UserRole,
   ) {
-    return this.validateTicketUseCase.execute(validateTicketDto.qrCode, userId, role);
+    return this.validateTicketUseCase.execute(
+      validateTicketDto.qrCode,
+      userId,
+      role,
+    );
   }
 
   @Doc.FindAll()

@@ -52,7 +52,8 @@ export const SwaggerOrderController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiInternalServerErrorResponse({
-        description: 'Erro interno ao processar a compra ou comunicar com Stripe.',
+        description:
+          'Erro interno ao processar a compra ou comunicar com Stripe.',
       }),
     ),
 
@@ -90,7 +91,8 @@ export const SwaggerOrderController = {
         example: 20,
       }),
       ApiOkResponse({
-        description: 'Lista recuperada. Administradores veem todos os pedidos, usuários veem apenas os próprios.',
+        description:
+          'Lista recuperada. Administradores veem todos os pedidos, usuários veem apenas os próprios.',
         schema: {
           properties: {
             data: {

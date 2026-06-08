@@ -17,7 +17,7 @@ export class UpdateTicketTypeUseCase {
   constructor(
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     id: string,
@@ -27,7 +27,8 @@ export class UpdateTicketTypeUseCase {
   ): Promise<TicketTypeResponseDto> {
     const response = await this.ticketTypesRepository.manager.transaction(
       async (manager) => {
-        const ticketType = await manager.createQueryBuilder(TicketType, 'ticketType')
+        const ticketType = await manager
+          .createQueryBuilder(TicketType, 'ticketType')
           .innerJoinAndSelect('ticketType.event', 'event')
           .where('ticketType.id = :id', { id })
           .setLock('pessimistic_write')
@@ -37,15 +38,21 @@ export class UpdateTicketTypeUseCase {
           throw new NotFoundException('Tipo de ingresso não encontrado.');
         }
 
-        if (ticketType.event.organizerId !== userId && userRole !== UserRole.ADMIN) {
-          throw new ForbiddenException('Você não tem permissão para editar este lote.');
+        if (
+          ticketType.event.organizerId !== userId &&
+          userRole !== UserRole.ADMIN
+        ) {
+          throw new ForbiddenException(
+            'Você não tem permissão para editar este lote.',
+          );
         }
 
         if (
           dto.totalQuantity !== undefined &&
           dto.totalQuantity !== ticketType.totalQuantity
         ) {
-          const ticketsSold = ticketType.totalQuantity - ticketType.availableQuantity;
+          const ticketsSold =
+            ticketType.totalQuantity - ticketType.availableQuantity;
 
           if (dto.totalQuantity < ticketsSold) {
             throw new BadRequestException(

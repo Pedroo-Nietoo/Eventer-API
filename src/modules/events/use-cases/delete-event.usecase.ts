@@ -12,7 +12,7 @@ export class DeleteEventUseCase {
   constructor(
     private readonly eventsRepository: EventsRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(id: string, userId: string, userRole: UserRole): Promise<void> {
     const event = await this.eventsRepository.findById(id);

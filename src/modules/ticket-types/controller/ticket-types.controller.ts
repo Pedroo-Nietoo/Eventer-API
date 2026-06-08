@@ -36,7 +36,7 @@ export class TicketTypesController {
     private readonly findTicketTypeUseCase: FindTicketTypeUseCase,
     private readonly updateTicketTypeUseCase: UpdateTicketTypeUseCase,
     private readonly deleteTicketTypeUseCase: DeleteTicketTypeUseCase,
-  ) { }
+  ) {}
 
   @Doc.Create()
   @Roles({ deny: [UserRole.USER] })
@@ -46,7 +46,11 @@ export class TicketTypesController {
     @CurrentUser('id') userId: string,
     @CurrentUser('role') role: UserRole,
   ) {
-    return this.createTicketTypeUseCase.execute(createTicketTypeDto, userId, role);
+    return this.createTicketTypeUseCase.execute(
+      createTicketTypeDto,
+      userId,
+      role,
+    );
   }
 
   @Doc.FindAll()
@@ -70,7 +74,12 @@ export class TicketTypesController {
     @CurrentUser('id') userId: string,
     @CurrentUser('role') role: UserRole,
   ) {
-    return this.updateTicketTypeUseCase.execute(id, updateTicketTypeDto, userId, role);
+    return this.updateTicketTypeUseCase.execute(
+      id,
+      updateTicketTypeDto,
+      userId,
+      role,
+    );
   }
 
   @Doc.Delete()

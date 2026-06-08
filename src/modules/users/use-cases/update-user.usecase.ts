@@ -20,7 +20,7 @@ import { UserRole } from '@common/enums/role.enum';
 export class UpdateUserUseCase {
   private readonly logger = new Logger(UpdateUserUseCase.name);
 
-  constructor(private readonly usersRepository: UsersRepository) { }
+  constructor(private readonly usersRepository: UsersRepository) {}
 
   async execute(
     id: string,
@@ -28,7 +28,9 @@ export class UpdateUserUseCase {
     currentUser: AuthenticatedUser,
   ): Promise<UserResponseDto> {
     if (currentUser.role !== UserRole.ADMIN && currentUser.id !== id) {
-      throw new ForbiddenException('Você não tem permissão para alterar este perfil.');
+      throw new ForbiddenException(
+        'Você não tem permissão para alterar este perfil.',
+      );
     }
 
     const user = await this.getUserOrThrow(id);

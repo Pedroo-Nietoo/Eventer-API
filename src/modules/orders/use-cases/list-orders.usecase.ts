@@ -10,7 +10,7 @@ import { Order } from '@orders/entities/order.entity';
 
 @Injectable()
 export class ListOrdersUseCase {
-  constructor(private readonly ordersRepository: OrdersRepository) { }
+  constructor(private readonly ordersRepository: OrdersRepository) {}
 
   async execute(
     paginationDto: PaginationDto,

@@ -14,20 +14,30 @@ export class DeleteTicketTypeUseCase {
   constructor(
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(id: string, userId: string, userRole: UserRole): Promise<void> {
-    const ticketType = await this.ticketTypesRepository.manager.findOne(TicketType, {
-      where: { id },
-      relations: { event: true },
-    });
+    const ticketType = await this.ticketTypesRepository.manager.findOne(
+      TicketType,
+      {
+        where: { id },
+        relations: { event: true },
+      },
+    );
 
     if (!ticketType) {
-      throw new NotFoundException('Tipo de ingresso não encontrado para exclusão.');
+      throw new NotFoundException(
+        'Tipo de ingresso não encontrado para exclusão.',
+      );
     }
 
-    if (ticketType.event.organizerId !== userId && userRole !== UserRole.ADMIN) {
-      throw new ForbiddenException('Você não tem permissão para excluir este lote.');
+    if (
+      ticketType.event.organizerId !== userId &&
+      userRole !== UserRole.ADMIN
+    ) {
+      throw new ForbiddenException(
+        'Você não tem permissão para excluir este lote.',
+      );
     }
 
     const ticketsSold = ticketType.totalQuantity - ticketType.availableQuantity;
@@ -35,14 +45,16 @@ export class DeleteTicketTypeUseCase {
     if (ticketsSold > 0) {
       throw new BadRequestException(
         `Não é possível excluir este lote pois já existem(m) ${ticketsSold} ingresso(s) vendido(s). ` +
-        `Para interromper as vendas, sugerimos editar a quantidade disponível para zero.`,
+          `Para interromper as vendas, sugerimos editar a quantidade disponível para zero.`,
       );
     }
 
     const result = await this.ticketTypesRepository.softDelete(id);
 
     if (result.affected === 0) {
-      throw new NotFoundException('Erro ao tentar processar a exclusão do lote.');
+      throw new NotFoundException(
+        'Erro ao tentar processar a exclusão do lote.',
+      );
     }
 
     await Promise.all([

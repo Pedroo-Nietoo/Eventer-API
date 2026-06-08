@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { UsersRepository } from '@users/repository/users.repository';
 import { UserMapper } from '@users/mappers/user.mapper';
 import { UserResponseDto } from '@users/dto/user-response.dto';
@@ -7,9 +11,12 @@ import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class FindUserUseCase {
-  constructor(private readonly usersRepository: UsersRepository) { }
+  constructor(private readonly usersRepository: UsersRepository) {}
 
-  async execute(id: string, currentUser: AuthenticatedUser): Promise<UserResponseDto> {
+  async execute(
+    id: string,
+    currentUser: AuthenticatedUser,
+  ): Promise<UserResponseDto> {
     const user = await this.usersRepository.findById(id);
 
     if (!user) {
@@ -21,7 +28,9 @@ export class FindUserUseCase {
     const isEventCreator = user.role === UserRole.EVENT_CREATOR;
 
     if (!isSelf && !isAdmin && !isEventCreator) {
-      throw new ForbiddenException('Você não tem permissão para acessar o perfil privado deste usuário.');
+      throw new ForbiddenException(
+        'Você não tem permissão para acessar o perfil privado deste usuário.',
+      );
     }
 
     return UserMapper.toResponse(user);

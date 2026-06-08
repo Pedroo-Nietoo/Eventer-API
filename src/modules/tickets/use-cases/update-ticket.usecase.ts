@@ -24,7 +24,7 @@ export class UpdateTicketUseCase {
     private readonly dataSource: DataSource,
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     id: string,
@@ -46,7 +46,9 @@ export class UpdateTicketUseCase {
       });
 
       if (!ticket) {
-        throw new NotFoundException('Ingresso não encontrado para atualização.');
+        throw new NotFoundException(
+          'Ingresso não encontrado para atualização.',
+        );
       }
 
       eventIdToInvalidate = ticket.ticketType?.event?.id;
@@ -56,7 +58,9 @@ export class UpdateTicketUseCase {
       const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
 
       if (role !== UserRole.ADMIN && !isOwner && !isOrganizer) {
-        throw new ForbiddenException('Você não tem permissão para alterar este ingresso.');
+        throw new ForbiddenException(
+          'Você não tem permissão para alterar este ingresso.',
+        );
       }
 
       if (
@@ -66,7 +70,7 @@ export class UpdateTicketUseCase {
         await this.ticketTypesRepository.incrementStock(
           ticket.ticketType.id,
           1,
-          queryRunner.manager
+          queryRunner.manager,
         );
       }
 
@@ -77,7 +81,7 @@ export class UpdateTicketUseCase {
         await this.ticketTypesRepository.decrementStock(
           ticket.ticketType.id,
           1,
-          queryRunner.manager
+          queryRunner.manager,
         );
       }
 
@@ -86,7 +90,7 @@ export class UpdateTicketUseCase {
           await this.ticketTypesRepository.incrementStock(
             ticket.ticketType.id,
             1,
-            queryRunner.manager
+            queryRunner.manager,
           );
         }
 
@@ -96,11 +100,15 @@ export class UpdateTicketUseCase {
         });
 
         if (!newTicketType) {
-          throw new NotFoundException('O novo tipo de ingresso informado não existe.');
+          throw new NotFoundException(
+            'O novo tipo de ingresso informado não existe.',
+          );
         }
 
         if (newTicketType.event.id !== ticket.ticketType.event.id) {
-          throw new BadRequestException('Não é possível transferir um ingresso para um evento diferente.');
+          throw new BadRequestException(
+            'Não é possível transferir um ingresso para um evento diferente.',
+          );
         }
 
         ticketTypesToInvalidate.add(newTicketType.id);
@@ -111,7 +119,7 @@ export class UpdateTicketUseCase {
           await this.ticketTypesRepository.decrementStock(
             dto.ticketTypeId,
             1,
-            queryRunner.manager
+            queryRunner.manager,
           );
         }
 
@@ -129,18 +137,20 @@ export class UpdateTicketUseCase {
       });
 
       if (!updatedTicket) {
-        throw new NotFoundException('Ingresso não encontrado após atualização.');
+        throw new NotFoundException(
+          'Ingresso não encontrado após atualização.',
+        );
       }
 
       await queryRunner.commitTransaction();
 
-      const invalidationPromises = Array.from(ticketTypesToInvalidate).map(ttId =>
-        this.cacheService.del(`ticket-types:id:${ttId}`)
+      const invalidationPromises = Array.from(ticketTypesToInvalidate).map(
+        (ttId) => this.cacheService.del(`ticket-types:id:${ttId}`),
       );
       invalidationPromises.push(
         this.cacheService.delByPattern('ticket-types:list:*'),
         this.cacheService.del(`events:id:${eventIdToInvalidate}`),
-        this.cacheService.delByPattern('events:list:*')
+        this.cacheService.delByPattern('events:list:*'),
       );
       await Promise.all(invalidationPromises);
 
@@ -156,11 +166,17 @@ export class UpdateTicketUseCase {
         throw error;
       }
 
-      const message = error instanceof Error ? error.message : 'Erro desconhecido';
+      const message =
+        error instanceof Error ? error.message : 'Erro desconhecido';
       const stack = error instanceof Error ? error.stack : 'Sem stack trace';
 
-      this.logger.error(`Erro ao atualizar o ingresso ${id}: ${message}`, stack);
-      throw new InternalServerErrorException('Falha ao atualizar os dados do ingresso.');
+      this.logger.error(
+        `Erro ao atualizar o ingresso ${id}: ${message}`,
+        stack,
+      );
+      throw new InternalServerErrorException(
+        'Falha ao atualizar os dados do ingresso.',
+      );
     } finally {
       await queryRunner.release();
     }

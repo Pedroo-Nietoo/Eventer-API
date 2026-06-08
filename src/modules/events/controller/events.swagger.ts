@@ -39,7 +39,7 @@ export const SwaggerEventController = {
       }),
       ApiForbiddenResponse({
         description:
-          'Acesso negado. Apenas Administradores e Criadores de Eventos podem criar eventos.', // <-- ATUALIZADO
+          'Acesso negado. Apenas Administradores e Criadores de Eventos podem criar eventos.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -238,7 +238,8 @@ export const SwaggerEventController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você não é o dono deste evento nem um Administrador.', // <-- ATUALIZADO
+        description:
+          'Acesso negado. Você não é o dono deste evento nem um Administrador.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -254,7 +255,8 @@ export const SwaggerEventController = {
         description: 'Acesso negado. Autenticação necessária.',
       }),
       ApiForbiddenResponse({
-        description: 'Acesso negado. Você não é o dono deste evento nem um Administrador.', // <-- ATUALIZADO
+        description:
+          'Acesso negado. Você não é o dono deste evento nem um Administrador.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',

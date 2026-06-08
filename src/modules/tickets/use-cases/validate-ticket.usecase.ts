@@ -11,7 +11,7 @@ import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class ValidateTicketUseCase {
-  constructor(private readonly ticketsRepository: TicketsRepository) { }
+  constructor(private readonly ticketsRepository: TicketsRepository) {}
 
   async execute(
     qrCodeString: string,
@@ -22,7 +22,9 @@ export class ValidateTicketUseCase {
       await this.ticketsRepository.findByQrCodeWithRelations(qrCodeString);
 
     if (!ticket) {
-      throw new NotFoundException('Ingresso não encontrado ou QR Code inválido.');
+      throw new NotFoundException(
+        'Ingresso não encontrado ou QR Code inválido.',
+      );
     }
 
     const event = ticket.ticketType?.event;

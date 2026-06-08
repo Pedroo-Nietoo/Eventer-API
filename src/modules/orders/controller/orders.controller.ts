@@ -50,7 +50,7 @@ export class OrdersController {
     private readonly updateOrderUseCase: UpdateOrderUseCase,
     private readonly deleteOrderUseCase: DeleteOrderUseCase,
     @InjectQueue('orders-queue') private readonly ordersQueue: Queue,
-  ) { }
+  ) {}
 
   @Doc.Create()
   @Post()

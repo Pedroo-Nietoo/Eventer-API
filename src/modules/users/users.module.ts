@@ -12,10 +12,7 @@ import { FindUserByEmailUseCase } from './use-cases/find-user-by-email.usecase';
 import { AuthModule } from '@auth/auth.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([User]),
-    forwardRef(() => AuthModule),
-  ],
+  imports: [TypeOrmModule.forFeature([User]), forwardRef(() => AuthModule)],
   controllers: [UsersController],
   providers: [
     UsersRepository,
@@ -28,4 +25,4 @@ import { AuthModule } from '@auth/auth.module';
   ],
   exports: [UsersRepository, FindUserByEmailUseCase],
 })
-export class UsersModule { }
+export class UsersModule {}

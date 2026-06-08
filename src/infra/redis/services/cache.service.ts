@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 
 @Injectable()
 export class CacheService {
-  constructor(@Inject('REDIS') private readonly redis: Redis) { }
+  constructor(@Inject('REDIS') private readonly redis: Redis) {}
 
   async get<T>(key: string): Promise<T | null> {
     const data = await this.redis.get(key);
