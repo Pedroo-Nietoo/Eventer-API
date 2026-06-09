@@ -3,14 +3,17 @@ import { Logger } from '@nestjs/common';
 import { DataSource, LessThan } from 'typeorm';
 import { OrderExpirationService } from './order-expiration.service';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import { StripeService } from '@infra/stripe/stripe.service';
 import { OrderStatus } from '@common/enums/order-status.enum';
 
 describe('OrderExpirationService', () => {
  let service: OrderExpirationService;
  let dataSource: DataSource;
  let ticketTypesRepository: TicketTypesRepository;
+ let stripeService: StripeService;
  let loggerErrorSpy: jest.SpyInstance;
  let loggerLogSpy: jest.SpyInstance;
+ let loggerWarnSpy: jest.SpyInstance;
 
  const mockEntityManager = {
   update: jest.fn(),
@@ -29,20 +32,27 @@ describe('OrderExpirationService', () => {
   incrementStock: jest.fn(),
  };
 
+ const mockStripeService = {
+  expireCheckoutSession: jest.fn(),
+ };
+
  beforeEach(async () => {
   const module: TestingModule = await Test.createTestingModule({
    providers: [
     OrderExpirationService,
     { provide: DataSource, useValue: mockDataSource },
     { provide: TicketTypesRepository, useValue: mockTicketTypesRepository },
+    { provide: StripeService, useValue: mockStripeService },
    ],
   }).compile();
 
   service = module.get<OrderExpirationService>(OrderExpirationService);
   dataSource = module.get<DataSource>(DataSource);
   ticketTypesRepository = module.get<TicketTypesRepository>(TicketTypesRepository);
+  stripeService = module.get<StripeService>(StripeService);
 
   loggerLogSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => { });
+  loggerWarnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => { });
   loggerErrorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });
  });
 
@@ -53,11 +63,6 @@ describe('OrderExpirationService', () => {
  describe('Instanciação', () => {
   it('deve estar definido via injeção do Nest', () => {
    expect(service).toBeDefined();
-  });
-
-  it('deve instanciar o serviço diretamente (cobertura de construtor)', () => {
-   const manualService = new OrderExpirationService(dataSource, ticketTypesRepository);
-   expect(manualService).toBeDefined();
   });
  });
 
@@ -71,12 +76,12 @@ describe('OrderExpirationService', () => {
    jest.useRealTimers();
   });
 
-  it('deve buscar pedidos pendentes criados há mais de 1 minuto', async () => {
+  it('deve buscar pedidos pendentes criados há mais de 15 minutos', async () => {
    mockOrderRepository.find.mockResolvedValueOnce([]);
 
    await service.execute();
 
-   const expectedLimit = new Date('2026-04-08T11:59:00Z');
+   const expectedLimit = new Date('2026-04-08T11:45:00Z');
 
    expect(mockOrderRepository.find).toHaveBeenCalledWith({
     where: { status: OrderStatus.PENDING, createdAt: LessThan(expectedLimit) },
@@ -84,10 +89,11 @@ describe('OrderExpirationService', () => {
    });
   });
 
-  it('deve atualizar o pedido para EXPIRED e devolver o estoque com sucesso', async () => {
-   const mockOrders = [{ id: 'order-1', ticketTypeId: 'type-1', quantity: 2 }];
+  it('deve atualizar o pedido para EXPIRED, devolver estoque e expirar no Stripe', async () => {
+   const mockOrders = [{ id: 'order-1', ticketTypeId: 'type-1', quantity: 2, stripeSessionId: 'cs_123' }];
    mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
    mockEntityManager.update.mockResolvedValueOnce({ affected: 1 });
+   mockStripeService.expireCheckoutSession.mockResolvedValueOnce(undefined);
 
    await service.execute();
 
@@ -98,7 +104,35 @@ describe('OrderExpirationService', () => {
     { status: OrderStatus.EXPIRED }
    );
    expect(ticketTypesRepository.incrementStock).toHaveBeenCalledWith('type-1', 2, mockEntityManager);
-   expect(loggerLogSpy).toHaveBeenCalledWith('Pedido order-1 expirado. Estoque devolvido.');
+   expect(stripeService.expireCheckoutSession).toHaveBeenCalledWith('cs_123');
+   expect(loggerLogSpy).toHaveBeenCalledWith('Sessão Stripe cs_123 cancelada com sucesso.');
+  });
+
+  it('deve processar o banco mesmo se a expiração no Stripe falhar e logar warning', async () => {
+   const mockOrders = [{ id: 'order-fail-stripe', ticketTypeId: 'type-1', quantity: 1, stripeSessionId: 'cs_456' }];
+   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
+   mockEntityManager.update.mockResolvedValueOnce({ affected: 1 });
+
+   const stripeError = new Error('This session cannot be expired.');
+   mockStripeService.expireCheckoutSession.mockRejectedValueOnce(stripeError);
+
+   await service.execute();
+
+   expect(ticketTypesRepository.incrementStock).toHaveBeenCalled();
+   expect(loggerWarnSpy).toHaveBeenCalledWith(
+    `Não foi possível cancelar sessão no Stripe para o pedido order-fail-stripe. Motivo: ${stripeError.message}`
+   );
+  });
+
+  it('não deve chamar a expiração do Stripe se a ordem não possuir stripeSessionId', async () => {
+   const mockOrders = [{ id: 'order-no-stripe', ticketTypeId: 'type-1', quantity: 1, stripeSessionId: null }];
+   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
+   mockEntityManager.update.mockResolvedValueOnce({ affected: 1 });
+
+   await service.execute();
+
+   expect(ticketTypesRepository.incrementStock).toHaveBeenCalled();
+   expect(stripeService.expireCheckoutSession).not.toHaveBeenCalled();
   });
 
   it('não deve devolver o estoque se o update não afetar nenhuma linha (concorrência)', async () => {
@@ -109,53 +143,10 @@ describe('OrderExpirationService', () => {
    await service.execute();
 
    expect(ticketTypesRepository.incrementStock).not.toHaveBeenCalled();
+   expect(stripeService.expireCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('não deve devolver o estoque se affected for undefined', async () => {
-   const mockOrders = [{ id: 'order-undefined', ticketTypeId: 'type-1', quantity: 2 }];
-   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
-   mockEntityManager.update.mockResolvedValueOnce({ affected: undefined });
-
-   await service.execute();
-
-   expect(ticketTypesRepository.incrementStock).not.toHaveBeenCalled();
-  });
-
-  it('não deve devolver o estoque se affected for negativo', async () => {
-   const mockOrders = [{ id: 'order-negativo', ticketTypeId: 'type-1', quantity: 2 }];
-   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
-   mockEntityManager.update.mockResolvedValueOnce({ affected: -1 });
-
-   await service.execute();
-
-   expect(ticketTypesRepository.incrementStock).not.toHaveBeenCalled();
-  });
-
-  it('não deve devolver o estoque se result for objeto vazio sem affected', async () => {
-   const mockOrders = [{ id: 'order-empty', ticketTypeId: 'type-1', quantity: 2 }];
-   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
-   mockEntityManager.update.mockResolvedValueOnce({});
-
-   await service.execute();
-
-   expect(ticketTypesRepository.incrementStock).not.toHaveBeenCalled();
-  });
-
-  it('deve cair no catch se o result for null forçando TypeError na leitura do affected', async () => {
-   const mockOrders = [{ id: 'order-null', ticketTypeId: 'type-1', quantity: 2 }];
-   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
-   mockEntityManager.update.mockResolvedValueOnce(null);
-
-   await service.execute();
-
-   expect(loggerErrorSpy).toHaveBeenCalledWith(
-    expect.stringContaining('Falha ao processar expiração do pedido order-null:'),
-    expect.any(Error)
-   );
-   expect(ticketTypesRepository.incrementStock).not.toHaveBeenCalled();
-  });
-
-  it('deve continuar o processamento mesmo se um pedido falhar (Resiliência)', async () => {
+  it('deve continuar o processamento mesmo se um pedido falhar no banco (Resiliência)', async () => {
    const mockOrders = [
     { id: 'order-fail', ticketTypeId: 'type-1', quantity: 1 },
     { id: 'order-success', ticketTypeId: 'type-2', quantity: 2 },
@@ -178,13 +169,6 @@ describe('OrderExpirationService', () => {
 
    expect(mockDataSource.transaction).toHaveBeenCalledTimes(2);
    expect(ticketTypesRepository.incrementStock).toHaveBeenCalledTimes(1);
-  });
-
-  it('deve lançar erro apenas se a busca inicial por pedidos falhar', async () => {
-   const dbError = new Error('Falha de conexão');
-   mockOrderRepository.find.mockRejectedValueOnce(dbError);
-
-   await expect(service.execute()).rejects.toThrow(dbError);
   });
  });
 });

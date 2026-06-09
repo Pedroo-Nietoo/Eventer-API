@@ -3,6 +3,7 @@ import { OrderStatus } from '@common/enums/order-status.enum';
 import { Order } from '@orders/entities/order.entity';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { DataSource, LessThan } from 'typeorm';
+import { StripeService } from '@infra/stripe/stripe.service';
 
 @Injectable()
 export class OrderExpirationService {
@@ -11,11 +12,12 @@ export class OrderExpirationService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly ticketTypesRepository: TicketTypesRepository,
-  ) {}
+    private readonly stripeService: StripeService,
+  ) { }
 
   async execute(): Promise<void> {
     const limit = new Date();
-    limit.setMinutes(limit.getMinutes() - 1);
+    limit.setMinutes(limit.getMinutes() - 15);
 
     const expiredOrders = await this.dataSource.getRepository(Order).find({
       where: { status: OrderStatus.PENDING, createdAt: LessThan(limit) },
@@ -37,7 +39,19 @@ export class OrderExpirationService {
               order.quantity,
               manager,
             );
-            this.logger.log(`Pedido ${order.id} expirado. Estoque devolvido.`);
+
+            this.logger.log(`Pedido ${order.id} expirado e estoque devolvido.`);
+
+            if (order.stripeSessionId) {
+              try {
+                await this.stripeService.expireCheckoutSession(order.stripeSessionId);
+                this.logger.log(`Sessão Stripe ${order.stripeSessionId} cancelada com sucesso.`);
+              } catch (stripeError: any) {
+                this.logger.warn(
+                  `Não foi possível cancelar sessão no Stripe para o pedido ${order.id}. Motivo: ${stripeError.message}`,
+                );
+              }
+            }
           }
         });
       } catch (error) {

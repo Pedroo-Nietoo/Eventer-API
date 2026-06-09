@@ -14,6 +14,9 @@ export interface CheckoutSessionOptions {
   quantity: number;
   eventTitle: string;
   coverImageUrl?: string;
+  eventDate?: string;
+  eventLocation?: string;
+  customerEmail?: string;
 }
 
 @Injectable()
@@ -33,19 +36,30 @@ export class StripeService {
   async createCheckoutSession(options: CheckoutSessionOptions) {
     try {
       const productData: Stripe.Checkout.SessionCreateParams.LineItem.PriceData.ProductData =
-        {
-          name: `${options.eventTitle} - ${options.ticketName}`,
-        };
+      {
+        name: `${options.eventTitle} - Lote: ${options.ticketName}`,
+      };
 
+      const descriptionParts: string[] = [];
       if (options.ticketDescription) {
-        productData.description = options.ticketDescription;
+        descriptionParts.push(options.ticketDescription);
+      }
+      if (options.eventDate) {
+        descriptionParts.push(`Data: ${options.eventDate}`);
+      }
+      if (options.eventLocation) {
+        descriptionParts.push(`Local: ${options.eventLocation}`);
+      }
+
+      if (descriptionParts.length > 0) {
+        productData.description = descriptionParts.join('\n');
       }
 
       if (options.coverImageUrl) {
         productData.images = [options.coverImageUrl];
       }
 
-      return await this.stripe.checkout.sessions.create({
+      const sessionParams: Stripe.Checkout.SessionCreateParams = {
         payment_method_types: ['card'],
         line_items: [
           {
@@ -62,7 +76,7 @@ export class StripeService {
         custom_text: {
           submit: {
             message:
-              'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
+              'Atenção: Ingresso nominal e intransferível. Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
           },
         },
         success_url: `${this.configService.getOrThrow<string>('FRONTEND_URL')}/events/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -70,12 +84,27 @@ export class StripeService {
         metadata: {
           orderId: options.orderId,
         },
-      });
+      };
+
+      if (options.customerEmail) {
+        sessionParams.customer_email = options.customerEmail;
+      }
+
+      return await this.stripe.checkout.sessions.create(sessionParams);
     } catch (error) {
       this.logger.error('Erro ao criar sessão no Stripe', error);
       throw new InternalServerErrorException(
         'Falha ao comunicar com o gateway de pagamento.',
       );
+    }
+  }
+
+  async expireCheckoutSession(sessionId: string): Promise<void> {
+    try {
+      await this.stripe.checkout.sessions.expire(sessionId);
+    } catch (error) {
+      this.logger.error(`Erro ao expirar sessão ${sessionId} no Stripe`, error);
+      throw error;
     }
   }
 

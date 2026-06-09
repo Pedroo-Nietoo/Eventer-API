@@ -4,6 +4,7 @@ import { CreateTicketUseCase } from '@tickets/use-cases/create-ticket.usecase';
 import { DataSource } from 'typeorm';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { OrdersRepository } from '@orders/repository/orders.repository';
+import { Order } from '@orders/entities/order.entity';
 
 @Injectable()
 export class CompleteOrderUseCase {
@@ -13,7 +14,7 @@ export class CompleteOrderUseCase {
     private readonly ordersRepository: OrdersRepository,
     private readonly dataSource: DataSource,
     private readonly createTicketUseCase: CreateTicketUseCase,
-  ) {}
+  ) { }
 
   async execute(orderId: string): Promise<void> {
     const order = await this.ordersRepository.findById(orderId);
@@ -25,21 +26,18 @@ export class CompleteOrderUseCase {
       return;
     }
 
-    try {
-      await this.ordersRepository.updateStatus(orderId, OrderStatus.PAID);
-      this.logger.log(`Status do pedido ${orderId} atualizado para PAID.`);
-    } catch (error) {
-      this.logger.error(
-        `Falha crítica ao atualizar status do pedido ${orderId} para PAID:`,
-        error,
-      );
-      throw error;
-    }
-
     const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      await queryRunner.connect();
+      await queryRunner.manager.update(
+        Order,
+        { id: orderId },
+        { status: OrderStatus.PAID },
+      );
+      this.logger.log(`Status do pedido ${orderId} atualizado para PAID.`);
+
       const ticketType = await queryRunner.manager.findOne<TicketType>(
         TicketType,
         {
@@ -50,39 +48,30 @@ export class CompleteOrderUseCase {
       );
 
       if (!ticketType) {
-        throw new NotFoundException(
-          'Lote de ingressos não encontrado para emitir o bilhete.',
-        );
+        throw new NotFoundException('Lote de ingressos não encontrado.');
       }
 
-      const eventId = ticketType.event.id;
+      await this.createTicketUseCase.execute(
+        { ticketTypeId: order.ticketTypeId, eventId: ticketType.event.id },
+        order.userId,
+        order.quantity,
+        order.attendeeNames,
+      );
 
-      try {
-        await this.createTicketUseCase.execute(
-          { ticketTypeId: order.ticketTypeId, eventId: eventId },
-          order.userId,
-          order.quantity,
-          order.attendeeNames,
-        );
-      } catch (error: unknown) {
-        this.logger.error(
-          `Erro crítico ao emitir lote de ingressos do pedido ${orderId}:`,
-          error,
-        );
-        throw error;
-      }
+      await queryRunner.commitTransaction();
+
+      this.logger.log(
+        `Processo de emissão finalizado para o pedido ${orderId}. Foram emitidos ${order.quantity} ingressos.`,
+      );
     } catch (error) {
+      await queryRunner.rollbackTransaction();
       this.logger.error(
-        `Erro durante a fase de emissão de bilhetes do pedido ${orderId}:`,
+        `Erro crítico ao processar pedido ${orderId}. Transação revertida:`,
         error,
       );
       throw error;
     } finally {
       await queryRunner.release();
     }
-
-    this.logger.log(
-      `Processo de emissão finalizado para o pedido ${orderId}. Foram emitidos ${order.quantity} ingressos.`,
-    );
   }
 }

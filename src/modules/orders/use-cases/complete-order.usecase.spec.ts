@@ -4,7 +4,8 @@ import { OrdersRepository } from '@orders/repository/orders.repository';
 import { CreateTicketUseCase } from '@tickets/use-cases/create-ticket.usecase';
 import { DataSource } from 'typeorm';
 import { OrderStatus } from '@common/enums/order-status.enum';
-import { Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { Order } from '@orders/entities/order.entity';
 
 describe('CompleteOrderUseCase', () => {
  let useCase: CompleteOrderUseCase;
@@ -16,14 +17,17 @@ describe('CompleteOrderUseCase', () => {
  const mockQueryRunner = {
   connect: jest.fn(),
   release: jest.fn(),
+  startTransaction: jest.fn(),
+  commitTransaction: jest.fn(),
+  rollbackTransaction: jest.fn(),
   manager: {
    findOne: jest.fn(),
+   update: jest.fn(),
   },
  };
 
  const mockOrdersRepository = {
   findById: jest.fn(),
-  updateStatus: jest.fn(),
  };
 
  const mockCreateTicketUseCase = {
@@ -69,76 +73,80 @@ describe('CompleteOrderUseCase', () => {
    attendeeNames: ['João Silva', 'Maria Souza'],
   };
 
-  it('deve completar o pedido e emitir os ingressos em lote com sucesso', async () => {
+  it('deve atualizar o pedido na transação e emitir ingressos com sucesso', async () => {
    mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
+   mockQueryRunner.manager.update.mockResolvedValueOnce({ affected: 1 });
    mockQueryRunner.manager.findOne.mockResolvedValueOnce({
     event: { id: 'event-1' },
    });
 
    await useCase.execute(orderId);
 
-   expect(mockOrdersRepository.updateStatus).toHaveBeenCalledWith(orderId, OrderStatus.PAID);
-   expect(mockQueryRunner.connect).toHaveBeenCalled();
-   expect(mockQueryRunner.release).toHaveBeenCalled();
-
-   expect(mockCreateTicketUseCase.execute).toHaveBeenCalledTimes(1);
+   expect(mockDataSource.createQueryRunner).toHaveBeenCalled();
+   expect(mockQueryRunner.startTransaction).toHaveBeenCalled();
+   expect(mockQueryRunner.manager.update).toHaveBeenCalledWith(
+    Order,
+    { id: orderId },
+    { status: OrderStatus.PAID }
+   );
    expect(mockCreateTicketUseCase.execute).toHaveBeenCalledWith(
     { ticketTypeId: 'type-1', eventId: 'event-1' },
     'user-1',
     2,
     ['João Silva', 'Maria Souza']
    );
+   expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
+   expect(mockQueryRunner.release).toHaveBeenCalled();
   });
 
-  it('deve lançar erro e logar se falhar ao atualizar status para PAID', async () => {
+  it('deve realizar rollback e relançar erro se update falhar dentro da transação', async () => {
    mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-   const dbError = new Error('Falha no banco');
-   mockOrdersRepository.updateStatus.mockRejectedValueOnce(dbError);
+   const dbError = new Error('Falha de banco');
+   mockQueryRunner.manager.update.mockRejectedValueOnce(dbError);
 
    await expect(useCase.execute(orderId)).rejects.toThrow(dbError);
 
+   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+   expect(mockQueryRunner.release).toHaveBeenCalled();
    expect(loggerErrorSpy).toHaveBeenCalledWith(
-    expect.stringContaining(`Falha crítica ao atualizar status do pedido ${orderId} para PAID:`),
+    expect.stringContaining(`Erro crítico ao processar pedido ${orderId}. Transação revertida:`),
     dbError,
    );
-   expect(mockDataSource.createQueryRunner).not.toHaveBeenCalled();
   });
 
-  it('deve garantir que o release do queryRunner ocorra mesmo em falhas de emissão', async () => {
+  it('deve realizar rollback se lote de ingressos não for encontrado', async () => {
    mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
+   mockQueryRunner.manager.update.mockResolvedValueOnce({ affected: 1 });
+   mockQueryRunner.manager.findOne.mockResolvedValueOnce(null);
+
+   await expect(useCase.execute(orderId)).rejects.toThrow('Lote de ingressos não encontrado.');
+
+   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
+   expect(mockQueryRunner.release).toHaveBeenCalled();
+  });
+
+  it('deve realizar rollback se a emissão do ticket falhar', async () => {
+   mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
+   mockQueryRunner.manager.update.mockResolvedValueOnce({ affected: 1 });
    mockQueryRunner.manager.findOne.mockResolvedValueOnce({ event: { id: 'evt-1' } });
 
-   const catastrophicError = new Error('Falha catastrófica');
+   const catastrophicError = new Error('Erro na emissão');
    mockCreateTicketUseCase.execute.mockRejectedValue(catastrophicError);
 
    await expect(useCase.execute(orderId)).rejects.toThrow(catastrophicError);
 
-   expect(mockQueryRunner.release).toHaveBeenCalled();
-   expect(loggerErrorSpy).toHaveBeenCalled();
-  });
-
-  it('deve capturar erros na fase de preparação (QueryRunner) e relançar', async () => {
-   mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-   const connError = new Error('Connection lost');
-   mockQueryRunner.connect.mockRejectedValueOnce(connError);
-
-   await expect(useCase.execute(orderId)).rejects.toThrow(connError);
-
-   expect(loggerErrorSpy).toHaveBeenCalledWith(
-    expect.stringContaining(`Erro durante a fase de emissão de bilhetes do pedido ${orderId}:`),
-    connError,
-   );
+   expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
    expect(mockQueryRunner.release).toHaveBeenCalled();
   });
 
   it('deve ignorar o pedido se ele não existir ou não estiver PENDING', async () => {
-   mockOrdersRepository.findById.mockResolvedValueOnce(null);
+   mockOrdersRepository.findById.mockResolvedValueOnce({ ...mockOrder, status: OrderStatus.PAID });
    const warnSpy = jest.spyOn(Logger.prototype, 'warn');
 
    await useCase.execute(orderId);
 
    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('ignorado'));
-   expect(mockOrdersRepository.updateStatus).not.toHaveBeenCalled();
+   expect(mockDataSource.createQueryRunner).not.toHaveBeenCalled();
   });
  });
 });

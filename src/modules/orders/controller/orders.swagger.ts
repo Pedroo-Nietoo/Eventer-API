@@ -62,10 +62,10 @@ export const SwaggerOrderController = {
       ApiOperation({
         summary: 'Webhook do Stripe',
         description:
-          'Endpoint público para receber os eventos do Stripe (ex: checkout.session.completed).',
+          'Endpoint público para receber eventos do Stripe (ex: checkout.session.completed e checkout.session.expired).',
       }),
       ApiCreatedResponse({
-        description: 'Evento processado e encaminhado para a fila com sucesso.',
+        description: 'Evento processado e encaminhado para a respectiva fila com sucesso.',
       }),
       ApiBadRequestResponse({
         description: 'Assinatura inválida ou ausente.',

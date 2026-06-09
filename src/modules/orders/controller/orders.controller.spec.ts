@@ -87,7 +87,7 @@ describe('OrdersController', () => {
       await expect(controller.handleIncomingEvents(signature, req)).rejects.toThrow(BadRequestException);
     });
 
-    it('deve adicionar job na fila se o evento for checkout.session.completed', async () => {
+    it('deve adicionar job na fila de complete-order se o evento for checkout.session.completed', async () => {
       const mockEvent: any = {
         type: 'checkout.session.completed',
         data: { object: { metadata: { orderId: 'order-123' } } },
@@ -101,6 +101,25 @@ describe('OrdersController', () => {
       expect(ordersQueue.add).toHaveBeenCalledWith(
         'complete-order-job',
         { orderId: 'order-123' },
+        expect.any(Object),
+      );
+      expect(result).toEqual({ received: true });
+    });
+
+    it('deve adicionar job na fila de expire-order se o evento for checkout.session.expired', async () => {
+      const mockEvent: any = {
+        type: 'checkout.session.expired',
+        data: { object: { metadata: { orderId: 'order-expired-456' } } },
+      };
+
+      mockStripeService.constructEvent.mockReturnValue(mockEvent);
+      mockOrdersQueue.add.mockResolvedValue(undefined);
+
+      const result = await controller.handleIncomingEvents(signature, req);
+
+      expect(ordersQueue.add).toHaveBeenCalledWith(
+        'expire-order-job',
+        { orderId: 'order-expired-456' },
         expect.any(Object),
       );
       expect(result).toEqual({ received: true });

@@ -26,6 +26,7 @@ describe('StripeService', () => {
     checkout: {
       sessions: {
         create: jest.fn(),
+        expire: jest.fn(),
       },
     },
     webhooks: {
@@ -57,7 +58,7 @@ describe('StripeService', () => {
   });
 
   describe('createCheckoutSession', () => {
-    it('deve criar uma sessão de checkout com sucesso incluindo imagem e descrição', async () => {
+    it('deve criar uma sessão de checkout com sucesso incluindo imagem, datas e textos customizados', async () => {
       const mockSessionResponse = { id: 'cs_test_123', url: 'https://checkout.stripe.com/...' };
       mockStripeClient.checkout.sessions.create.mockResolvedValueOnce(mockSessionResponse);
 
@@ -69,6 +70,9 @@ describe('StripeService', () => {
         quantity: 2,
         eventTitle: 'Dev Summit 2026',
         coverImageUrl: 'https://meubucket.com/banner.png',
+        eventDate: '10/10/2026',
+        eventLocation: 'Centro de Convenções',
+        customerEmail: 'cliente@teste.com',
       };
 
       const result = await service.createCheckoutSession(options);
@@ -77,13 +81,14 @@ describe('StripeService', () => {
 
       expect(mockStripeClient.checkout.sessions.create).toHaveBeenCalledWith({
         payment_method_types: ['card'],
+        customer_email: 'cliente@teste.com',
         line_items: [
           {
             price_data: {
               currency: 'brl',
               product_data: {
-                name: `Dev Summit 2026 - Lote VIP`,
-                description: 'Acesso antecipado e bar aberto.',
+                name: `Dev Summit 2026 - Lote: Lote VIP`,
+                description: 'Acesso antecipado e bar aberto.\nData: 10/10/2026\nLocal: Centro de Convenções',
                 images: ['https://meubucket.com/banner.png'],
               },
               unit_amount: 15055,
@@ -95,7 +100,7 @@ describe('StripeService', () => {
         submit_type: 'book',
         custom_text: {
           submit: {
-            message: 'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
+            message: 'Atenção: Ingresso nominal e intransferível. Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
           },
         },
         success_url: `https://meusite.com/events/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -106,7 +111,7 @@ describe('StripeService', () => {
       });
     });
 
-    it('deve omitir a imagem e a descrição se não forem fornecidas', async () => {
+    it('deve omitir a imagem, descrição extra e email se não forem fornecidos', async () => {
       const mockSessionResponse = { id: 'cs_test_123' };
       mockStripeClient.checkout.sessions.create.mockResolvedValueOnce(mockSessionResponse);
 
@@ -127,24 +132,23 @@ describe('StripeService', () => {
               price_data: {
                 currency: 'brl',
                 product_data: {
-                  name: `Show de Rock - Pista`,
+                  name: `Show de Rock - Lote: Pista`,
                 },
                 unit_amount: 5000,
               },
               quantity: 1,
             },
           ],
-          submit_type: 'book',
-          custom_text: {
-            submit: {
-              message: 'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
-            },
-          },
         }),
+      );
+      expect(mockStripeClient.checkout.sessions.create).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          customer_email: expect.any(String),
+        })
       );
     });
 
-    it('deve lançar InternalServerErrorException se o Stripe falhar e registar o erro', async () => {
+    it('deve lançar InternalServerErrorException se o Stripe falhar na criação', async () => {
       const mockError = new Error('Stripe API Timeout');
       mockStripeClient.checkout.sessions.create.mockRejectedValueOnce(mockError);
 
@@ -161,6 +165,26 @@ describe('StripeService', () => {
       ).rejects.toThrow(InternalServerErrorException);
 
       expect(loggerSpy).toHaveBeenCalledWith('Erro ao criar sessão no Stripe', mockError);
+    });
+  });
+
+  describe('expireCheckoutSession', () => {
+    it('deve chamar a API do Stripe para expirar a sessão', async () => {
+      mockStripeClient.checkout.sessions.expire.mockResolvedValueOnce({ id: 'cs_test_123' });
+
+      await service.expireCheckoutSession('cs_test_123');
+
+      expect(mockStripeClient.checkout.sessions.expire).toHaveBeenCalledWith('cs_test_123');
+    });
+
+    it('deve lançar e registrar erro se a expiração falhar', async () => {
+      const error = new Error('Session cannot be expired');
+      mockStripeClient.checkout.sessions.expire.mockRejectedValueOnce(error);
+      const loggerSpy = jest.spyOn(Logger.prototype, 'error');
+
+      await expect(service.expireCheckoutSession('cs_test_123')).rejects.toThrow(error);
+
+      expect(loggerSpy).toHaveBeenCalledWith('Erro ao expirar sessão cs_test_123 no Stripe', error);
     });
   });
 
