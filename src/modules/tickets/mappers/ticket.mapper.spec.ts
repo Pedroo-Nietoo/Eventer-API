@@ -6,11 +6,11 @@ describe('TicketMapper', () => {
 
  describe('toResponse', () => {
   it('deve mapear a entidade completa com todas as relações (User, TicketType, Event)', () => {
-
    const mockFullEntity = {
     id: 'ticket-123',
     qrCode: 'abc-123-qr',
     status: TicketStatus.VALID,
+    attendeeName: 'João Silva',
     createdAt: baseDate,
     purchasePrice: 150.99,
     user: {
@@ -32,14 +32,13 @@ describe('TicketMapper', () => {
     },
    } as any;
 
-
    const result = TicketMapper.toResponse(mockFullEntity);
-
 
    expect(result).toEqual({
     id: 'ticket-123',
     qrCode: 'abc-123-qr',
     status: TicketStatus.VALID,
+    attendeeName: 'João Silva',
     createdAt: baseDate,
     purchasePrice: 150.99,
     user: {
@@ -58,57 +57,49 @@ describe('TicketMapper', () => {
     },
    });
 
-
    expect((result.user as any).password).toBeUndefined();
   });
 
   it('deve mapear a entidade com segurança quando relações estiverem ausentes (undefined)', () => {
-
    const mockPartialEntity = {
     id: 'ticket-999',
     qrCode: 'xyz-999-qr',
     status: TicketStatus.CANCELLED,
+    attendeeName: null,
     createdAt: baseDate,
     purchasePrice: 50.99,
-
     ticketType: {
      id: 'lote-333',
      name: 'Pista',
      price: 50.99,
-
     },
    } as any;
 
-
    const result = TicketMapper.toResponse(mockPartialEntity);
 
-
    expect(result.id).toBe('ticket-999');
-
+   expect(result.attendeeName).toBeNull();
    expect(result.user.id).toBeUndefined();
    expect(result.user.email).toBeUndefined();
-
-
    expect(result.ticketType.event).toBeUndefined();
   });
  });
 
  describe('toResponseList', () => {
   it('deve mapear um array de entidades para um array de DTOs', () => {
-
    const mockEntities = [
-    { id: 't-1', ticketType: { name: 'VIP' } },
-    { id: 't-2', ticketType: { name: 'Pista' } },
+    { id: 't-1', attendeeName: 'João', ticketType: { name: 'VIP' } },
+    { id: 't-2', attendeeName: 'Maria', ticketType: { name: 'Pista' } },
    ] as any[];
-
 
    const result = TicketMapper.toResponseList(mockEntities);
 
-
    expect(result).toHaveLength(2);
    expect(result[0].id).toBe('t-1');
+   expect(result[0].attendeeName).toBe('João');
    expect(result[0].ticketType.name).toBe('VIP');
    expect(result[1].id).toBe('t-2');
+   expect(result[1].attendeeName).toBe('Maria');
    expect(result[1].ticketType.name).toBe('Pista');
   });
 

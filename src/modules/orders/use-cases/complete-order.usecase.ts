@@ -62,6 +62,7 @@ export class CompleteOrderUseCase {
           { ticketTypeId: order.ticketTypeId, eventId: eventId },
           order.userId,
           order.quantity,
+          order.attendeeNames,
         );
       } catch (error: unknown) {
         this.logger.error(

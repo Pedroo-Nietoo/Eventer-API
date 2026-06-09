@@ -53,6 +53,7 @@ export class TicketsController {
       createTicketDto,
       userId,
       1,
+      [],
       userId,
       role,
     );

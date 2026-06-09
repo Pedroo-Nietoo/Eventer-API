@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { TicketTokenMapping } from '@common/interfaces/ticket-tokeng-mapping.interface';
 
 @Injectable()
 export class DispatchTicketEmailUseCase {
@@ -8,30 +9,31 @@ export class DispatchTicketEmailUseCase {
 
   constructor(@InjectQueue('mail-queue') private readonly mailQueue: Queue) {}
 
-  async execute(ticketId: string, qrCodeToken: string): Promise<void> {
+  async execute(ticketsMapping: TicketTokenMapping[]): Promise<void> {
+    if (!ticketsMapping.length) return;
+
     try {
       await this.mailQueue.add(
-        'send-ticket-email',
-        { ticketId, qrCodeToken },
+        'send-tickets-email',
+        { tickets: ticketsMapping },
         {
           attempts: 3,
           backoff: {
             type: 'exponential',
           },
-          // removeOnComplete: true, //todo ver isso aqui
         },
       );
 
       this.logger.log(
-        `Job de e-mail enfileirado com sucesso para o ticket: ${ticketId}`,
+        `Job de e-mail em lote enfileirado com sucesso. Total de ingressos: ${ticketsMapping.length}`,
       );
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Erro desconhecido ao enfileirar e-mail';
+          : 'Erro desconhecido ao enfileirar e-mails';
       this.logger.error(
-        `Falha ao colocar o e-mail do ticket ${ticketId} na fila: ${message}`,
+        `Falha ao colocar o lote de e-mails na fila: ${message}`,
       );
     }
   }

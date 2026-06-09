@@ -1,4 +1,12 @@
-import { IsUUID, IsInt, Min } from 'class-validator';
+import {
+  IsUUID,
+  IsInt,
+  Min,
+  IsArray,
+  ArrayMinSize,
+  IsString,
+  IsNotEmpty,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateOrderDto {
@@ -10,4 +18,16 @@ export class CreateOrderDto {
   @IsInt()
   @Min(1)
   quantity: number;
+
+  @ApiProperty({
+    description:
+      'Lista com o nome de cada participante (deve ter o mesmo tamanho da quantidade)',
+    type: [String],
+    example: ['Pedro Nieto', 'João Silva'],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  attendees: string[];
 }

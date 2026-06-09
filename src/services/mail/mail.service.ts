@@ -10,6 +10,13 @@ import * as path from 'node:path';
 import * as handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
 
+interface TicketMailData {
+  ticketId: string;
+  ticketType: string;
+  attendeeName: string;
+  qrCodeBuffer: Buffer;
+}
+
 @Injectable()
 export class MailService {
   private readonly resend: Resend;
@@ -20,12 +27,11 @@ export class MailService {
     this.resend = new Resend(apiKey);
   }
 
-  async sendTicketEmail(
+  async sendTicketsEmail(
     to: string,
     userName: string,
     eventName: string,
-    ticketType: string,
-    qrCodeBuffer: Buffer,
+    tickets: TicketMailData[],
   ): Promise<boolean> {
     try {
       const ticketTemplatePath = path.join(
@@ -43,20 +49,27 @@ export class MailService {
       const compiledTicket = handlebars.compile(ticketTemplateFile);
       const compiledPdf = handlebars.compile(pdfTemplateFile);
 
-      const emailHtml = compiledTicket({
-        userName,
-        eventName,
-        ticketType,
-        qrCodeUrl: 'cid:qrcode-ingresso',
-      });
+      const orderDate = new Intl.DateTimeFormat('pt-BR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'America/Sao_Paulo',
+      }).format(new Date());
 
-      const qrCodeBase64 = `data:image/png;base64,${qrCodeBuffer.toString('base64')}`;
-      const pdfHtml = compiledPdf({
+      const templateData = {
         userName,
         eventName,
-        ticketType,
-        qrCodeUrl: qrCodeBase64,
-      });
+        orderDate,
+        ticketType: tickets[0]?.ticketType,
+        quantity: tickets.length,
+        tickets: tickets.map((t) => ({
+          ticketType: t.ticketType,
+          attendeeName: t.attendeeName,
+          qrCodeBase64Pdf: `data:image/png;base64,${t.qrCodeBuffer.toString('base64')}`,
+        })),
+      };
+
+      const emailHtml = compiledTicket(templateData);
+      const pdfHtml = compiledPdf(templateData);
 
       const browser = await puppeteer.launch({
         headless: true,
@@ -87,22 +100,19 @@ export class MailService {
         await browser.close();
       }
 
+      const attachments = [
+        {
+          filename: 'ingressos_evento.pdf',
+          content: pdfBuffer,
+        },
+      ];
+
       const { data, error } = await this.resend.emails.send({
         from: 'Ingressos API <onboarding@resend.dev>',
         to: [to],
-        subject: `🎟️ Seu ingresso para ${eventName} está aqui!`,
+        subject: `🎟️ Sua compra para ${eventName} está confirmada!`,
         html: emailHtml,
-        attachments: [
-          {
-            filename: 'ingresso-inline.png',
-            content: qrCodeBuffer,
-            contentId: 'qrcode-ingresso',
-          },
-          {
-            filename: 'ingresso_evento.pdf',
-            content: pdfBuffer,
-          },
-        ],
+        attachments,
       });
 
       if (error) {
@@ -110,7 +120,7 @@ export class MailService {
       }
 
       this.logger.log(
-        `E-mail com anexo em PDF enviado com sucesso! ID: ${data?.id}`,
+        `E-mail com lote em PDF enviado com sucesso! ID: ${data?.id}`,
       );
       return true;
     } catch (error: unknown) {
@@ -123,7 +133,7 @@ export class MailService {
       );
 
       throw new InternalServerErrorException(
-        'Não foi possível enviar o ingresso.',
+        'Não foi possível enviar os ingressos.',
       );
     }
   }

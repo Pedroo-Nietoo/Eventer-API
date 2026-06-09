@@ -43,6 +43,9 @@ export class Ticket {
   @JoinColumn({ name: 'ticket_type_id' })
   ticketType: TicketType;
 
+  @Column({ name: 'attendee_name', nullable: true })
+  attendeeName: string;
+
   @Column({
     type: 'decimal',
     precision: 10,

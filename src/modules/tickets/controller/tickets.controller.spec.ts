@@ -62,7 +62,7 @@ describe('TicketsController', () => {
 
       const result = await controller.create(dto, userId, role);
 
-      expect(createTicketUseCase.execute).toHaveBeenCalledWith(dto, userId, 1, userId, role);
+      expect(createTicketUseCase.execute).toHaveBeenCalledWith(dto, userId, 1, [], userId, role);
       expect(result).toEqual(expectedResult);
     });
   });

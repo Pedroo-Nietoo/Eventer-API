@@ -7,6 +7,7 @@ export class TicketMapper {
       id: entity.id,
       qrCode: entity.qrCode,
       status: entity.status,
+      attendeeName: entity.attendeeName,
       createdAt: entity.createdAt,
       user: {
         id: entity.user?.id,

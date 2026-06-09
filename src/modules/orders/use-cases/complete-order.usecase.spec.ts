@@ -66,6 +66,7 @@ describe('CompleteOrderUseCase', () => {
    ticketTypeId: 'type-1',
    userId: 'user-1',
    quantity: 2,
+   attendeeNames: ['João Silva', 'Maria Souza'],
   };
 
   it('deve completar o pedido e emitir os ingressos em lote com sucesso', async () => {
@@ -85,6 +86,7 @@ describe('CompleteOrderUseCase', () => {
     { ticketTypeId: 'type-1', eventId: 'event-1' },
     'user-1',
     2,
+    ['João Silva', 'Maria Souza']
    );
   });
 

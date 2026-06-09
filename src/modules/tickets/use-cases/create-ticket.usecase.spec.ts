@@ -69,33 +69,48 @@ describe('CreateTicketUseCase', () => {
  describe('execute', () => {
   const userId = 'user-1';
   const dto = { ticketTypeId: 'type-1', eventId: 'event-1' };
+  const attendees = ['João Silva'];
   const mockTicketType = {
    id: 'type-1',
    price: 100,
    event: { id: 'event-1', organizerId: 'user-1' },
   };
 
-  it('deve emitir ingressos com sucesso e disparar e-mails (Admin/Dono)', async () => {
+  it('deve emitir ingressos nominais com sucesso e disparar e-mails em lote', async () => {
    mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
    mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
    mockGenerateTicketTokenService.execute.mockReturnValueOnce({ ticketId: 't-1', token: 'token-1' });
    mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
 
-   const mockSavedTickets = [{ id: 't-1', qrCode: 'token-1' }];
+   const mockSavedTickets = [{ id: 't-1', qrCode: 'token-1', attendeeName: 'João Silva' }];
    mockQueryRunner.manager.save.mockResolvedValueOnce(mockSavedTickets);
    mockDispatchTicketEmailUseCase.execute.mockResolvedValue(undefined);
 
    const mapperSpy = jest.spyOn(TicketMapper, 'toResponse').mockImplementation((ticket: any) => ({ id: ticket.id } as any));
 
-   const result = await useCase.execute(dto, userId, 1, userId, UserRole.EVENT_CREATOR);
+   const result = await useCase.execute(dto, userId, 1, attendees, userId, UserRole.EVENT_CREATOR);
 
    expect(mockTicketTypesRepo.decrementStock).toHaveBeenCalledWith('type-1', 1, mockQueryRunner.manager);
    expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+   expect(mockDispatchTicketEmailUseCase.execute).toHaveBeenCalledWith([{ ticketId: 't-1', token: 'token-1', attendeeName: 'João Silva' }]);
    expect(mockCacheService.del).toHaveBeenCalled();
    expect(mockCacheService.delByPattern).toHaveBeenCalled();
    expect(result).toHaveLength(1);
 
    mapperSpy.mockRestore();
+  });
+
+  it('deve atribuir "Não Informado" se o array de attendees for menor que a quantity', async () => {
+   mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
+   mockGenerateTicketTokenService.execute.mockReturnValue({ ticketId: 't-x', token: 'token-x' });
+   mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
+   mockQueryRunner.manager.save.mockResolvedValueOnce([{ id: 't-1' }, { id: 't-2' }]);
+
+   await useCase.execute(dto, userId, 2, ['João Silva'], userId, UserRole.EVENT_CREATOR);
+
+   expect(mockQueryRunner.manager.create).toHaveBeenNthCalledWith(1, expect.anything(), expect.objectContaining({ attendeeName: 'João Silva' }));
+   expect(mockQueryRunner.manager.create).toHaveBeenNthCalledWith(2, expect.anything(), expect.objectContaining({ attendeeName: 'Não Informado' }));
   });
 
   it('deve lançar ForbiddenException se não for Admin e nem dono do evento', async () => {
@@ -105,7 +120,7 @@ describe('CreateTicketUseCase', () => {
    });
    mockTicketTypesRepo.decrementStock.mockResolvedValueOnce(undefined);
 
-   await expect(useCase.execute(dto, userId, 1, userId, UserRole.EVENT_CREATOR)).rejects.toThrow(ForbiddenException);
+   await expect(useCase.execute(dto, userId, 1, attendees, userId, UserRole.EVENT_CREATOR)).rejects.toThrow(ForbiddenException);
    expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 
@@ -119,7 +134,7 @@ describe('CreateTicketUseCase', () => {
    mockQueryRunner.manager.create.mockImplementation((entity, data) => data);
    mockQueryRunner.manager.save.mockResolvedValueOnce([{ id: 't-1' }]);
 
-   const result = await useCase.execute(dto, userId, 1, userId, UserRole.ADMIN);
+   const result = await useCase.execute(dto, userId, 1, attendees, userId, UserRole.ADMIN);
    expect(result).toBeDefined();
   });
 

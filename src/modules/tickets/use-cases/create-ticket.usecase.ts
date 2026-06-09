@@ -18,11 +18,10 @@ import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { UserRole } from '@common/enums/role.enum';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
-import { CreateTicketTypeUseCase } from '@ticket-types/use-cases/create-ticket-type.usecase';
 
 @Injectable()
 export class CreateTicketUseCase {
-  private readonly logger = new Logger(CreateTicketTypeUseCase.name);
+  private readonly logger = new Logger(CreateTicketUseCase.name);
 
   constructor(
     private readonly dataSource: DataSource,
@@ -36,6 +35,7 @@ export class CreateTicketUseCase {
     dto: CreateTicketDto,
     userId: string,
     quantity: number = 1,
+    attendees: string[] = [],
     issuerId?: string,
     issuerRole?: UserRole,
   ): Promise<TicketResponseDto[]> {
@@ -44,7 +44,11 @@ export class CreateTicketUseCase {
     await queryRunner.startTransaction();
 
     let savedTickets: Ticket[] = [];
-    const tokensMapping: { ticketId: string; token: string }[] = [];
+    const tokensMapping: {
+      ticketId: string;
+      token: string;
+      attendeeName: string;
+    }[] = [];
 
     try {
       const ticketType = await queryRunner.manager.findOne(TicketType, {
@@ -87,7 +91,13 @@ export class CreateTicketUseCase {
 
       for (let i = 0; i < quantity; i++) {
         const generated = this.generateTicketTokenService.execute();
-        tokensMapping.push(generated);
+        const attendeeName = attendees[i] || 'Não Informado';
+
+        tokensMapping.push({
+          ticketId: generated.ticketId,
+          token: generated.token,
+          attendeeName,
+        });
 
         ticketsToCreate.push(
           queryRunner.manager.create(Ticket, {
@@ -97,6 +107,7 @@ export class CreateTicketUseCase {
             purchasePrice: ticketType.price,
             user: { id: userId },
             ticketType: { id: dto.ticketTypeId },
+            attendeeName,
           }),
         );
       }
@@ -146,12 +157,7 @@ export class CreateTicketUseCase {
       await queryRunner.release();
     }
 
-    for (const mapping of tokensMapping) {
-      await this.dispatchTicketEmailUseCase.execute(
-        mapping.ticketId,
-        mapping.token,
-      );
-    }
+    await this.dispatchTicketEmailUseCase.execute(tokensMapping);
 
     return savedTickets.map((ticket) => TicketMapper.toResponse(ticket));
   }

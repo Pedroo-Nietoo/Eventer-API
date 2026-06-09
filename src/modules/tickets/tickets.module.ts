@@ -52,4 +52,4 @@ import { TicketTypeModule } from '@ticket-types/ticket-type.module';
   ],
   exports: [TicketsRepository, CreateTicketUseCase],
 })
-export class TicketsModule { }
+export class TicketsModule {}

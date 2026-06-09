@@ -63,7 +63,7 @@ describe('CreateOrderUseCase', () => {
 
  describe('execute', () => {
   const userId = 'user-123';
-  const dto = { ticketTypeId: 'ticket-1', quantity: 2 };
+  const dto = { ticketTypeId: 'ticket-1', quantity: 2, attendees: ['João Silva', 'Maria Souza'] };
   const mockTicketType = { id: 'ticket-1', name: 'VIP', price: 150, availableQuantity: 10 };
 
   it('deve criar um pedido e retornar a URL de checkout com sucesso', async () => {
@@ -78,7 +78,7 @@ describe('CreateOrderUseCase', () => {
 
    expect(mockTicketTypesRepository.decrementStock).toHaveBeenCalledWith(
     dto.ticketTypeId,
-    dto.quantity,
+    2,
     mockManager,
    );
 
@@ -86,7 +86,8 @@ describe('CreateOrderUseCase', () => {
     {
      userId,
      ticketTypeId: dto.ticketTypeId,
-     quantity: dto.quantity,
+     quantity: 2,
+     attendeeNames: ['JOÃO SILVA', 'MARIA SOUZA'],
      unitPrice: 150,
      totalPrice: 300,
      status: OrderStatus.PENDING,
@@ -105,6 +106,13 @@ describe('CreateOrderUseCase', () => {
     orderId: 'order-1',
     checkoutUrl: 'https://stripe.com/pay',
    });
+  });
+
+  it('deve lançar BadRequestException se nenhum participante for informado', async () => {
+   const emptyDto = { ticketTypeId: 'ticket-1', quantity: 0, attendees: [] };
+
+   await expect(useCase.execute(userId, emptyDto)).rejects.toThrow(BadRequestException);
+   expect(mockTicketTypesRepository.findById).not.toHaveBeenCalled();
   });
 
   it('deve lançar NotFoundException se o lote de ingressos não existir', async () => {
@@ -156,7 +164,7 @@ describe('CreateOrderUseCase', () => {
 
    expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
     dto.ticketTypeId,
-    dto.quantity,
+    2,
     mockDataSource.manager,
    );
 
@@ -183,7 +191,7 @@ describe('CreateOrderUseCase', () => {
 
    expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
     dto.ticketTypeId,
-    dto.quantity,
+    2,
     mockDataSource.manager,
    );
 
@@ -192,6 +200,13 @@ describe('CreateOrderUseCase', () => {
     OrderStatus.FAILED,
     mockDataSource.manager,
    );
+  });
+
+  it('deve lançar BadRequestException se a quantidade for diferente do número de participantes', async () => {
+   const invalidDto = { ticketTypeId: 'ticket-1', quantity: 1, attendees: ['João Silva', 'Maria Souza'] };
+
+   await expect(useCase.execute(userId, invalidDto)).rejects.toThrow(BadRequestException);
+   expect(mockTicketTypesRepository.findById).not.toHaveBeenCalled();
   });
  });
 });

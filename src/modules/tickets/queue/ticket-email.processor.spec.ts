@@ -21,13 +21,12 @@ describe('TicketEmailProcessor', () => {
  };
 
  const mockMailService = {
-  sendTicketEmail: jest.fn(),
+  sendTicketsEmail: jest.fn(),
  };
 
  const mockJob = {
   data: {
-   ticketId: 'ticket-123',
-   qrCodeToken: 'token-abc',
+   tickets: [{ ticketId: 'ticket-123', token: 'token-abc', attendeeName: 'João Silva' }],
   },
  } as Job;
 
@@ -69,38 +68,42 @@ describe('TicketEmailProcessor', () => {
   jest.clearAllMocks();
  });
 
- it('deve processar o job e enviar o e-mail com sucesso', async () => {
+ it('deve processar o job de lote e enviar o e-mail com sucesso', async () => {
   const mockBuffer = Buffer.from('mock-qr-code');
 
   mockTicketsRepository.findByIdWithRelations.mockResolvedValue(mockTicket);
   mockGenerateQrCodeImageService.execute.mockResolvedValue(mockBuffer);
-  mockMailService.sendTicketEmail.mockResolvedValue(true);
+  mockMailService.sendTicketsEmail.mockResolvedValue(true);
 
   await processor.process(mockJob);
 
   expect(ticketsRepository.findByIdWithRelations).toHaveBeenCalledWith('ticket-123');
   expect(generateQrCodeImageService.execute).toHaveBeenCalledWith('token-abc');
-  expect(mailService.sendTicketEmail).toHaveBeenCalledWith(
+  expect(mailService.sendTicketsEmail).toHaveBeenCalledWith(
    'usuario@teste.com',
    'João Silva',
    'Festival de Música',
-   'VIP',
-   mockBuffer,
+   [{
+    ticketId: 'ticket-123',
+    ticketType: 'VIP',
+    attendeeName: 'João Silva',
+    qrCodeBuffer: mockBuffer,
+   }],
   );
-  expect(Logger.prototype.log).toHaveBeenCalledWith('Iniciando processamento do e-mail para o ticket ticket-123...');
-  expect(Logger.prototype.log).toHaveBeenCalledWith('E-mail de confirmação enviado com sucesso para: usuario@teste.com');
+  expect(Logger.prototype.log).toHaveBeenCalledWith('Iniciando processamento de e-mail para lote de 1 ingressos...');
+  expect(Logger.prototype.log).toHaveBeenCalledWith('E-mail com lote de 1 ingresso(s) enviado com sucesso para: usuario@teste.com');
  });
 
- it('deve abortar o processamento e logar aviso se o ticket não for encontrado', async () => {
+ it('deve abortar o processamento e logar aviso se o ticket base não for encontrado', async () => {
   mockTicketsRepository.findByIdWithRelations.mockResolvedValue(null);
 
   await processor.process(mockJob);
 
   expect(Logger.prototype.warn).toHaveBeenCalledWith(
-   'Tentativa de enviar e-mail para ticket inexistente ou sem e-mail: ticket-123',
+   'Tentativa de enviar e-mail para lote inválido ou sem e-mail atrelado.',
   );
   expect(generateQrCodeImageService.execute).not.toHaveBeenCalled();
-  expect(mailService.sendTicketEmail).not.toHaveBeenCalled();
+  expect(mailService.sendTicketsEmail).not.toHaveBeenCalled();
  });
 
  it('deve abortar o processamento e logar aviso se o usuário não tiver e-mail', async () => {
@@ -110,10 +113,10 @@ describe('TicketEmailProcessor', () => {
   await processor.process(mockJob);
 
   expect(Logger.prototype.warn).toHaveBeenCalledWith(
-   'Tentativa de enviar e-mail para ticket inexistente ou sem e-mail: ticket-123',
+   'Tentativa de enviar e-mail para lote inválido ou sem e-mail atrelado.',
   );
   expect(generateQrCodeImageService.execute).not.toHaveBeenCalled();
-  expect(mailService.sendTicketEmail).not.toHaveBeenCalled();
+  expect(mailService.sendTicketsEmail).not.toHaveBeenCalled();
  });
 
  it('deve repassar o erro e logar falha caso a geração do QR Code dê erro (Error instance)', async () => {
@@ -124,9 +127,9 @@ describe('TicketEmailProcessor', () => {
   await expect(processor.process(mockJob)).rejects.toThrow(error);
 
   expect(Logger.prototype.error).toHaveBeenCalledWith(
-   'Falha no worker ao disparar e-mail do ticket ticket-123: Falha no QR Code',
+   'Falha no worker ao disparar e-mail em lote: Falha no QR Code',
   );
-  expect(mailService.sendTicketEmail).not.toHaveBeenCalled();
+  expect(mailService.sendTicketsEmail).not.toHaveBeenCalled();
  });
 
  it('deve repassar o erro e logar falha caso o disparo de e-mail falhe (Erro desconhecido)', async () => {
@@ -134,12 +137,12 @@ describe('TicketEmailProcessor', () => {
   mockTicketsRepository.findByIdWithRelations.mockResolvedValue(mockTicket);
   mockGenerateQrCodeImageService.execute.mockResolvedValue(mockBuffer);
 
-  mockMailService.sendTicketEmail.mockRejectedValue('String Error');
+  mockMailService.sendTicketsEmail.mockRejectedValue('String Error');
 
   await expect(processor.process(mockJob)).rejects.toEqual('String Error');
 
   expect(Logger.prototype.error).toHaveBeenCalledWith(
-   'Falha no worker ao disparar e-mail do ticket ticket-123: Erro desconhecido ao disparar e-mail',
+   'Falha no worker ao disparar e-mail em lote: Erro desconhecido ao disparar e-mail',
   );
  });
 });

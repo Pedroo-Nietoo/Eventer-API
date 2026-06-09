@@ -24,7 +24,19 @@ export class CreateOrderUseCase {
   ) {}
 
   async execute(userId: string, dto: CreateOrderDto) {
-    const { ticketTypeId, quantity } = dto;
+    const { ticketTypeId, quantity, attendees } = dto;
+
+    if (quantity !== attendees.length) {
+      throw new BadRequestException(
+        `A quantidade solicitada (${quantity}) não corresponde ao número de participantes informados (${attendees.length}).`,
+      );
+    }
+
+    if (quantity === 0) {
+      throw new BadRequestException(
+        'Você deve solicitar ao menos um ingresso.',
+      );
+    }
 
     const ticketType = await this.ticketTypesRepository.findById(ticketTypeId);
     if (!ticketType) {
@@ -49,6 +61,7 @@ export class CreateOrderUseCase {
           userId,
           ticketTypeId,
           quantity,
+          attendeeNames: attendees.map((name) => name.toUpperCase()),
           unitPrice: ticketType.price,
           totalPrice: ticketType.price * quantity,
           status: OrderStatus.PENDING,

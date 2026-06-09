@@ -11,6 +11,9 @@ export class TicketResponseDto {
   @ApiProperty({ enum: TicketStatus, example: TicketStatus.VALID })
   status: TicketStatus;
 
+  @ApiProperty({ example: 'Maria Oliveira' })
+  attendeeName: string;
+
   @ApiProperty()
   createdAt: Date;
 

@@ -32,24 +32,23 @@ describe('DispatchTicketEmailUseCase', () => {
  });
 
  describe('execute', () => {
-  const ticketId = 't-123';
-  const qrToken = 'token-secret';
+  const mockTicketsMapping = [{ ticketId: 't-123', token: 'token-secret', attendeeName: 'João Silva' }];
 
-  it('deve adicionar o job de e-mail na fila com sucesso', async () => {
+  it('deve adicionar o job de e-mail em lote na fila com sucesso', async () => {
    mockMailQueue.add.mockResolvedValueOnce({ id: 'job-id' });
    const logSpy = jest.spyOn(Logger.prototype, 'log');
 
-   await useCase.execute(ticketId, qrToken);
+   await useCase.execute(mockTicketsMapping);
 
    expect(mockMailQueue.add).toHaveBeenCalledWith(
-    'send-ticket-email',
-    { ticketId, qrCodeToken: qrToken },
+    'send-tickets-email',
+    { tickets: mockTicketsMapping },
     {
      attempts: 3,
      backoff: { type: 'exponential' },
     },
    );
-   expect(logSpy).toHaveBeenCalledWith(`Job de e-mail enfileirado com sucesso para o ticket: ${ticketId}`);
+   expect(logSpy).toHaveBeenCalledWith(`Job de e-mail em lote enfileirado com sucesso. Total de ingressos: 1`);
   });
 
   it('deve capturar e logar erro se a inserção na fila falhar (Instância de Error)', async () => {
@@ -57,10 +56,10 @@ describe('DispatchTicketEmailUseCase', () => {
    mockMailQueue.add.mockRejectedValueOnce(new Error(errorMsg));
    const errorSpy = jest.spyOn(Logger.prototype, 'error');
 
-   await useCase.execute(ticketId, qrToken);
+   await useCase.execute(mockTicketsMapping);
 
    expect(errorSpy).toHaveBeenCalledWith(
-    `Falha ao colocar o e-mail do ticket ${ticketId} na fila: ${errorMsg}`,
+    `Falha ao colocar o lote de e-mails na fila: ${errorMsg}`,
    );
   });
 
@@ -68,10 +67,10 @@ describe('DispatchTicketEmailUseCase', () => {
    mockMailQueue.add.mockRejectedValueOnce('String de Erro Desconhecido');
    const errorSpy = jest.spyOn(Logger.prototype, 'error');
 
-   await useCase.execute(ticketId, qrToken);
+   await useCase.execute(mockTicketsMapping);
 
    expect(errorSpy).toHaveBeenCalledWith(
-    `Falha ao colocar o e-mail do ticket ${ticketId} na fila: Erro desconhecido ao enfileirar e-mail`,
+    `Falha ao colocar o lote de e-mails na fila: Erro desconhecido ao enfileirar e-mails`,
    );
   });
  });

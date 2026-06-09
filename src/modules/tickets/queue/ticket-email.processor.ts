@@ -4,11 +4,7 @@ import { Job } from 'bullmq';
 import { TicketsRepository } from '@tickets/repository/ticket.repository';
 import { MailService } from '@services/mail/mail.service';
 import { GenerateQrCodeImageService } from '@services/generate-qrcode-image.service';
-
-interface SendTicketEmailJob {
-  ticketId: string;
-  qrCodeToken: string;
-}
+import { SendTicketEmailJob } from '@common/interfaces/send-ticket-email-job.interface';
 
 @Processor('mail-queue')
 export class TicketEmailProcessor extends WorkerHost {
@@ -23,35 +19,49 @@ export class TicketEmailProcessor extends WorkerHost {
   }
 
   async process(job: Job<SendTicketEmailJob>): Promise<void> {
-    const { ticketId, qrCodeToken } = job.data;
+    const { tickets } = job.data;
+
+    if (!tickets || tickets.length === 0) return;
 
     this.logger.log(
-      `Iniciando processamento do e-mail para o ticket ${ticketId}...`,
+      `Iniciando processamento de e-mail para lote de ${tickets.length} ingressos...`,
     );
 
-    const ticket = await this.ticketsRepository.findByIdWithRelations(ticketId);
+    const firstTicketId = tickets[0].ticketId;
+    const baseTicket =
+      await this.ticketsRepository.findByIdWithRelations(firstTicketId);
 
-    if (!ticket?.user?.email) {
+    if (!baseTicket?.user?.email) {
       this.logger.warn(
-        `Tentativa de enviar e-mail para ticket inexistente ou sem e-mail: ${ticketId}`,
+        `Tentativa de enviar e-mail para lote inválido ou sem e-mail atrelado.`,
       );
       return;
     }
 
     try {
-      const qrCodeBuffer =
-        await this.generateQrCodeImageService.execute(qrCodeToken);
+      const ticketsData = await Promise.all(
+        tickets.map(async (t) => {
+          const qrCodeBuffer = await this.generateQrCodeImageService.execute(
+            t.token,
+          );
+          return {
+            ticketId: t.ticketId,
+            ticketType: baseTicket.ticketType.name,
+            attendeeName: t.attendeeName,
+            qrCodeBuffer,
+          };
+        }),
+      );
 
-      await this.mailService.sendTicketEmail(
-        ticket.user.email,
-        ticket.user.username,
-        ticket.ticketType.event.title,
-        ticket.ticketType.name,
-        qrCodeBuffer,
+      await this.mailService.sendTicketsEmail(
+        baseTicket.user.email,
+        baseTicket.user.username,
+        baseTicket.ticketType.event.title,
+        ticketsData,
       );
 
       this.logger.log(
-        `E-mail de confirmação enviado com sucesso para: ${ticket.user.email}`,
+        `E-mail com lote de ${tickets.length} ingresso(s) enviado com sucesso para: ${baseTicket.user.email}`,
       );
     } catch (error: unknown) {
       const message =
@@ -59,7 +69,7 @@ export class TicketEmailProcessor extends WorkerHost {
           ? error.message
           : 'Erro desconhecido ao disparar e-mail';
       this.logger.error(
-        `Falha no worker ao disparar e-mail do ticket ${ticketId}: ${message}`,
+        `Falha no worker ao disparar e-mail em lote: ${message}`,
       );
       throw error;
     }

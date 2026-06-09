@@ -8,7 +8,7 @@ import * as handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
 
 jest.mock('resend');
-jest.mock('fs/promises');
+jest.mock('node:fs/promises');
 jest.mock('handlebars');
 jest.mock('puppeteer');
 
@@ -59,24 +59,29 @@ describe('MailService', () => {
     jest.clearAllMocks();
   });
 
-  describe('sendTicketEmail', () => {
+  describe('sendTicketsEmail', () => {
     const emailParams = {
       to: 'cliente@test.com',
       userName: 'Pedro Nieto',
       eventName: 'Dev Conference',
-      ticketType: 'VIP',
-      qrCodeBuffer: Buffer.from('fake-qr-code'),
+      tickets: [
+        {
+          ticketId: 't-1',
+          ticketType: 'VIP',
+          attendeeName: 'João Silva',
+          qrCodeBuffer: Buffer.from('fake-qr-code'),
+        },
+      ],
     };
 
-    it('deve processar o PDF e enviar o e-mail com sucesso', async () => {
+    it('deve processar o PDF em lote e enviar o e-mail com sucesso', async () => {
       sendMock.mockResolvedValue({ data: { id: 'email-id' }, error: null });
 
-      const result = await service.sendTicketEmail(
+      const result = await service.sendTicketsEmail(
         emailParams.to,
         emailParams.userName,
         emailParams.eventName,
-        emailParams.ticketType,
-        emailParams.qrCodeBuffer
+        emailParams.tickets,
       );
 
       expect(result).toBe(true);
@@ -89,12 +94,11 @@ describe('MailService', () => {
       mockPage.setContent.mockRejectedValueOnce(new Error('Page Error'));
 
       await expect(
-        service.sendTicketEmail(
+        service.sendTicketsEmail(
           emailParams.to,
           emailParams.userName,
           emailParams.eventName,
-          emailParams.ticketType,
-          emailParams.qrCodeBuffer
+          emailParams.tickets,
         )
       ).rejects.toThrow(InternalServerErrorException);
 
@@ -106,12 +110,11 @@ describe('MailService', () => {
       sendMock.mockResolvedValue({ data: null, error: { message: 'Resend API Error' } });
 
       await expect(
-        service.sendTicketEmail(
+        service.sendTicketsEmail(
           emailParams.to,
           emailParams.userName,
           emailParams.eventName,
-          emailParams.ticketType,
-          emailParams.qrCodeBuffer
+          emailParams.tickets,
         )
       ).rejects.toThrow(InternalServerErrorException);
     });
@@ -120,12 +123,11 @@ describe('MailService', () => {
       (fs.readFile as jest.Mock).mockRejectedValueOnce(new Error('File not found'));
 
       await expect(
-        service.sendTicketEmail(
+        service.sendTicketsEmail(
           emailParams.to,
           emailParams.userName,
           emailParams.eventName,
-          emailParams.ticketType,
-          emailParams.qrCodeBuffer
+          emailParams.tickets,
         )
       ).rejects.toThrow(InternalServerErrorException);
     });

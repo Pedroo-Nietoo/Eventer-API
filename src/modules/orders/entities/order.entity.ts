@@ -48,6 +48,9 @@ export class Order {
   @Column({ type: 'int', default: 1 })
   quantity: number;
 
+  @Column({ type: 'text', array: true, name: 'attendee_names', default: [] })
+  attendeeNames: string[];
+
   @Column({
     type: 'decimal',
     precision: 10,

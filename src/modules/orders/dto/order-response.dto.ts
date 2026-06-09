@@ -7,6 +7,7 @@ export class OrderResponseDto {
   quantity: number;
   unitPrice: number;
   totalPrice: number;
+  attendeeNames: string[];
   status: OrderStatus;
   createdAt: Date;
   updatedAt: Date;
