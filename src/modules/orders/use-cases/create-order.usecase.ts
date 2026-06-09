@@ -21,7 +21,7 @@ export class CreateOrderUseCase {
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly stripeService: StripeService,
     private readonly dataSource: DataSource,
-  ) {}
+  ) { }
 
   async execute(userId: string, dto: CreateOrderDto) {
     const { ticketTypeId, quantity, attendees } = dto;
@@ -32,13 +32,8 @@ export class CreateOrderUseCase {
       );
     }
 
-    if (quantity === 0) {
-      throw new BadRequestException(
-        'Você deve solicitar ao menos um ingresso.',
-      );
-    }
+    const ticketType = await this.ticketTypesRepository.findByIdWithEvent(ticketTypeId);
 
-    const ticketType = await this.ticketTypesRepository.findById(ticketTypeId);
     if (!ticketType) {
       throw new NotFoundException('Lote de ingressos não encontrado.');
     }
@@ -61,7 +56,7 @@ export class CreateOrderUseCase {
           userId,
           ticketTypeId,
           quantity,
-          attendeeNames: attendees.map((name) => name.toUpperCase()),
+          attendeeNames: attendees.map(name => name.toUpperCase()),
           unitPrice: ticketType.price,
           totalPrice: ticketType.price * quantity,
           status: OrderStatus.PENDING,
@@ -71,12 +66,15 @@ export class CreateOrderUseCase {
     });
 
     try {
-      const session = await this.stripeService.createCheckoutSession(
-        savedOrder.id,
-        ticketType.name,
-        ticketType.price,
-        quantity,
-      );
+      const session = await this.stripeService.createCheckoutSession({
+        orderId: savedOrder.id,
+        ticketName: ticketType.name,
+        ticketDescription: ticketType.description,
+        unitPrice: ticketType.price,
+        quantity: quantity,
+        eventTitle: ticketType.event.title,
+        coverImageUrl: ticketType.event.coverImageUrl,
+      });
 
       await this.ordersRepository.updateSessionId(
         savedOrder.id,

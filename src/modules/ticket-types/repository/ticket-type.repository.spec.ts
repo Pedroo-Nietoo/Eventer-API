@@ -9,7 +9,6 @@ describe('TicketTypesRepository', () => {
   let repository: TicketTypesRepository;
   let typeormRepo: Repository<TicketType>;
 
-
   const mockQueryBuilder = {
     update: jest.fn().mockReturnThis(),
     set: jest.fn().mockReturnThis(),
@@ -17,12 +16,10 @@ describe('TicketTypesRepository', () => {
     execute: jest.fn(),
   };
 
-
   const mockTypeORMRepo = {
+    findOne: jest.fn(),
     findAndCount: jest.fn(),
-
   };
-
 
   const mockEntityManager = {
     getRepository: jest.fn().mockReturnValue({
@@ -49,8 +46,19 @@ describe('TicketTypesRepository', () => {
     jest.clearAllMocks();
   });
 
-  it('deve estar definido', () => {
-    expect(repository).toBeDefined();
+  describe('findByIdWithEvent', () => {
+    it('deve buscar um lote com a relação de evento', async () => {
+      const mockResult = { id: 'lote-1', event: { title: 'Evento' } };
+      mockTypeORMRepo.findOne.mockResolvedValueOnce(mockResult);
+
+      const result = await repository.findByIdWithEvent('lote-1');
+
+      expect(typeormRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'lote-1' },
+        relations: { event: true },
+      });
+      expect(result).toEqual(mockResult);
+    });
   });
 
   describe('findAllWithEvent', () => {
@@ -78,7 +86,6 @@ describe('TicketTypesRepository', () => {
     const quantity = 2;
 
     it('deve decrementar o estoque com sucesso em uma transação', async () => {
-
       mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 1 });
 
       await repository.decrementStock(ticketTypeId, quantity, mockEntityManager);
@@ -95,7 +102,6 @@ describe('TicketTypesRepository', () => {
     });
 
     it('deve lançar BadRequestException se o estoque for insuficiente (affected: 0)', async () => {
-
       mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 0 });
 
       await expect(

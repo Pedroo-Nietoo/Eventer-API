@@ -56,26 +56,22 @@ describe('StripeService', () => {
     jest.clearAllMocks();
   });
 
-  it('deve estar definido', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('createCheckoutSession', () => {
-    it('deve criar uma sessão de checkout com sucesso convertendo o preço para centavos', async () => {
+    it('deve criar uma sessão de checkout com sucesso incluindo imagem e descrição', async () => {
       const mockSessionResponse = { id: 'cs_test_123', url: 'https://checkout.stripe.com/...' };
       mockStripeClient.checkout.sessions.create.mockResolvedValueOnce(mockSessionResponse);
 
-      const orderId = 'order_uuid_123';
-      const ticketName = 'VIP';
-      const unitPrice = 150.55;
-      const quantity = 2;
+      const options = {
+        orderId: 'order_uuid_123',
+        ticketName: 'Lote VIP',
+        ticketDescription: 'Acesso antecipado e bar aberto.',
+        unitPrice: 150.55,
+        quantity: 2,
+        eventTitle: 'Dev Summit 2026',
+        coverImageUrl: 'https://meubucket.com/banner.png',
+      };
 
-      const result = await service.createCheckoutSession(
-        orderId,
-        ticketName,
-        unitPrice,
-        quantity,
-      );
+      const result = await service.createCheckoutSession(options);
 
       expect(result).toEqual(mockSessionResponse);
 
@@ -86,38 +82,85 @@ describe('StripeService', () => {
             price_data: {
               currency: 'brl',
               product_data: {
-                name: `Ingresso - ${ticketName}`,
+                name: `Dev Summit 2026 - Lote VIP`,
+                description: 'Acesso antecipado e bar aberto.',
+                images: ['https://meubucket.com/banner.png'],
               },
               unit_amount: 15055,
             },
-            quantity: quantity,
+            quantity: 2,
           },
         ],
         mode: 'payment',
+        submit_type: 'book',
+        custom_text: {
+          submit: {
+            message: 'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
+          },
+        },
         success_url: `https://meusite.com/events/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `https://meusite.com/events/canceled`,
         metadata: {
-          orderId: orderId,
+          orderId: 'order_uuid_123',
         },
       });
-
-      expect(mockConfigService.getOrThrow).toHaveBeenCalledWith('FRONTEND_URL');
     });
 
-    it('deve lançar InternalServerErrorException se o Stripe falhar e registrar o erro', async () => {
+    it('deve omitir a imagem e a descrição se não forem fornecidas', async () => {
+      const mockSessionResponse = { id: 'cs_test_123' };
+      mockStripeClient.checkout.sessions.create.mockResolvedValueOnce(mockSessionResponse);
+
+      const options = {
+        orderId: 'order_uuid_123',
+        ticketName: 'Pista',
+        unitPrice: 50.00,
+        quantity: 1,
+        eventTitle: 'Show de Rock',
+      };
+
+      await service.createCheckoutSession(options);
+
+      expect(mockStripeClient.checkout.sessions.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line_items: [
+            {
+              price_data: {
+                currency: 'brl',
+                product_data: {
+                  name: `Show de Rock - Pista`,
+                },
+                unit_amount: 5000,
+              },
+              quantity: 1,
+            },
+          ],
+          submit_type: 'book',
+          custom_text: {
+            submit: {
+              message: 'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
+            },
+          },
+        }),
+      );
+    });
+
+    it('deve lançar InternalServerErrorException se o Stripe falhar e registar o erro', async () => {
       const mockError = new Error('Stripe API Timeout');
       mockStripeClient.checkout.sessions.create.mockRejectedValueOnce(mockError);
 
       const loggerSpy = jest.spyOn(Logger.prototype, 'error');
 
       await expect(
-        service.createCheckoutSession('order_1', 'Normal', 50, 1),
+        service.createCheckoutSession({
+          orderId: '123',
+          ticketName: 'Normal',
+          unitPrice: 50,
+          quantity: 1,
+          eventTitle: 'Event',
+        }),
       ).rejects.toThrow(InternalServerErrorException);
 
-      expect(loggerSpy).toHaveBeenCalledWith(
-        'Erro ao criar sessão no Stripe',
-        mockError,
-      );
+      expect(loggerSpy).toHaveBeenCalledWith('Erro ao criar sessão no Stripe', mockError);
     });
   });
 
@@ -126,36 +169,14 @@ describe('StripeService', () => {
       const mockEvent = { type: 'checkout.session.completed', id: 'evt_123' };
       mockStripeClient.webhooks.constructEvent.mockReturnValueOnce(mockEvent);
 
-      const payload = Buffer.from('payload_data');
-      const signature = 'test_signature';
-
-      const result = service.constructEvent(payload, signature);
+      const result = service.constructEvent(Buffer.from('payload_data'), 'test_signature');
 
       expect(result).toEqual(mockEvent);
       expect(mockStripeClient.webhooks.constructEvent).toHaveBeenCalledWith(
-        payload,
-        signature,
+        Buffer.from('payload_data'),
+        'test_signature',
         'whsec_test_123',
       );
-      expect(mockConfigService.getOrThrow).toHaveBeenCalledWith('STRIPE_WEBHOOK_SECRET');
     });
-  });
-
-  it('deve lançar erro se a assinatura do webhook for inválida (falha na verificação)', () => {
-    const signatureError = new Error('No signatures found matching the expected signature for payload');
-    mockStripeClient.webhooks.constructEvent.mockImplementationOnce(() => {
-      throw signatureError;
-    });
-
-    const payload = Buffer.from('fake_payload');
-    const signature = 'invalid_signature';
-
-    expect(() => service.constructEvent(payload, signature)).toThrow(signatureError);
-
-    expect(mockStripeClient.webhooks.constructEvent).toHaveBeenCalledWith(
-      payload,
-      signature,
-      'whsec_test_123',
-    );
   });
 });

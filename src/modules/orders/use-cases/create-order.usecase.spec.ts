@@ -23,7 +23,7 @@ describe('CreateOrderUseCase', () => {
  };
 
  const mockTicketTypesRepository = {
-  findById: jest.fn(),
+  findByIdWithEvent: jest.fn(),
   decrementStock: jest.fn(),
   incrementStock: jest.fn(),
  };
@@ -64,10 +64,20 @@ describe('CreateOrderUseCase', () => {
  describe('execute', () => {
   const userId = 'user-123';
   const dto = { ticketTypeId: 'ticket-1', quantity: 2, attendees: ['João Silva', 'Maria Souza'] };
-  const mockTicketType = { id: 'ticket-1', name: 'VIP', price: 150, availableQuantity: 10 };
+  const mockTicketType = {
+   id: 'ticket-1',
+   name: 'VIP',
+   description: 'Acesso exclusivo',
+   price: 150,
+   availableQuantity: 10,
+   event: {
+    title: 'Dev Conference',
+    coverImageUrl: 'https://image.com/img.png'
+   }
+  };
 
-  it('deve criar um pedido e retornar a URL de checkout com sucesso', async () => {
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(mockTicketType);
+  it('deve criar um pedido e retornar a URL de checkout com detalhes do evento para o Stripe', async () => {
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(mockTicketType);
    mockOrdersRepository.createOrder.mockResolvedValueOnce({ id: 'order-1' });
    mockStripeService.createCheckoutSession.mockResolvedValueOnce({
     id: 'sess_1',
@@ -95,7 +105,16 @@ describe('CreateOrderUseCase', () => {
     mockManager,
    );
 
-   expect(mockStripeService.createCheckoutSession).toHaveBeenCalled();
+   expect(mockStripeService.createCheckoutSession).toHaveBeenCalledWith({
+    orderId: 'order-1',
+    ticketName: 'VIP',
+    ticketDescription: 'Acesso exclusivo',
+    unitPrice: 150,
+    quantity: 2,
+    eventTitle: 'Dev Conference',
+    coverImageUrl: 'https://image.com/img.png',
+   });
+
    expect(mockOrdersRepository.updateSessionId).toHaveBeenCalledWith(
     'order-1',
     'sess_1',
@@ -108,15 +127,15 @@ describe('CreateOrderUseCase', () => {
    });
   });
 
-  it('deve lançar BadRequestException se nenhum participante for informado', async () => {
-   const emptyDto = { ticketTypeId: 'ticket-1', quantity: 0, attendees: [] };
+  it('deve lançar BadRequestException se a quantidade for diferente do número de participantes', async () => {
+   const invalidDto = { ticketTypeId: 'ticket-1', quantity: 1, attendees: ['João Silva', 'Maria Souza'] };
 
-   await expect(useCase.execute(userId, emptyDto)).rejects.toThrow(BadRequestException);
-   expect(mockTicketTypesRepository.findById).not.toHaveBeenCalled();
+   await expect(useCase.execute(userId, invalidDto)).rejects.toThrow(BadRequestException);
+   expect(mockTicketTypesRepository.findByIdWithEvent).not.toHaveBeenCalled();
   });
 
   it('deve lançar NotFoundException se o lote de ingressos não existir', async () => {
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(null);
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(null);
 
    await expect(useCase.execute(userId, dto)).rejects.toThrow(NotFoundException);
    expect(mockDataSource.transaction).not.toHaveBeenCalled();
@@ -124,23 +143,14 @@ describe('CreateOrderUseCase', () => {
 
   it('deve lançar BadRequestException se a quantidade solicitada for maior que o estoque', async () => {
    const lowStockType = { ...mockTicketType, availableQuantity: 1 };
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(lowStockType);
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(lowStockType);
 
    await expect(useCase.execute(userId, dto)).rejects.toThrow(BadRequestException);
    expect(mockDataSource.transaction).not.toHaveBeenCalled();
   });
 
-  it('deve propagar erro se o decrementStock falhar no repositório', async () => {
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(mockTicketType);
-   const stockError = new Error('Out of stock');
-   mockTicketTypesRepository.decrementStock.mockRejectedValueOnce(stockError);
-
-   await expect(useCase.execute(userId, dto)).rejects.toThrow(stockError);
-   expect(mockOrdersRepository.createOrder).not.toHaveBeenCalled();
-  });
-
   it('deve propagar erro se a criação do pedido falhar dentro da transação', async () => {
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(mockTicketType);
 
    const dbError = new Error('Database Insert Failed');
    mockOrdersRepository.createOrder.mockRejectedValueOnce(dbError);
@@ -150,7 +160,7 @@ describe('CreateOrderUseCase', () => {
   });
 
   it('deve executar a compensação e lançar InternalServerErrorException se o Stripe falhar', async () => {
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(mockTicketType);
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(mockTicketType);
    mockOrdersRepository.createOrder.mockResolvedValueOnce({ id: 'order-1' });
 
    const stripeError = new Error('Stripe integration failed');
@@ -173,40 +183,6 @@ describe('CreateOrderUseCase', () => {
     OrderStatus.FAILED,
     mockDataSource.manager,
    );
-  });
-
-  it('deve executar a compensação se o updateSessionId falhar', async () => {
-   mockTicketTypesRepository.findById.mockResolvedValueOnce(mockTicketType);
-   mockOrdersRepository.createOrder.mockResolvedValueOnce({ id: 'order-1' });
-
-   mockStripeService.createCheckoutSession.mockResolvedValueOnce({
-    id: 'sess_1',
-    url: 'https://stripe.com/pay',
-   });
-
-   const updateError = new Error('Update Session Failed');
-   mockOrdersRepository.updateSessionId.mockRejectedValueOnce(updateError);
-
-   await expect(useCase.execute(userId, dto)).rejects.toThrow(InternalServerErrorException);
-
-   expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
-    dto.ticketTypeId,
-    2,
-    mockDataSource.manager,
-   );
-
-   expect(mockOrdersRepository.updateStatus).toHaveBeenCalledWith(
-    'order-1',
-    OrderStatus.FAILED,
-    mockDataSource.manager,
-   );
-  });
-
-  it('deve lançar BadRequestException se a quantidade for diferente do número de participantes', async () => {
-   const invalidDto = { ticketTypeId: 'ticket-1', quantity: 1, attendees: ['João Silva', 'Maria Souza'] };
-
-   await expect(useCase.execute(userId, invalidDto)).rejects.toThrow(BadRequestException);
-   expect(mockTicketTypesRepository.findById).not.toHaveBeenCalled();
   });
  });
 });

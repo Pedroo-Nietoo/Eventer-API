@@ -17,6 +17,15 @@ export class TicketTypesRepository extends BaseRepository<TicketType> {
     return this.ticketTypeRepo.manager;
   }
 
+  async findByIdWithEvent(id: string): Promise<TicketType | null> {
+    return this.ticketTypeRepo.findOne({
+      where: { id },
+      relations: {
+        event: true,
+      },
+    });
+  }
+
   async findAllWithEvent(
     skip: number,
     take: number,
