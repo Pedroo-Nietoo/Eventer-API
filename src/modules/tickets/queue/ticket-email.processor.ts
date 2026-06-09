@@ -53,10 +53,42 @@ export class TicketEmailProcessor extends WorkerHost {
         }),
       );
 
+      const eventStartDate = baseTicket.ticketType.event.eventStartDate;
+
+      const eventDate = eventStartDate
+        ? new Intl.DateTimeFormat('pt-BR', {
+            dateStyle: 'short',
+            timeZone: 'America/Sao_Paulo',
+          }).format(new Date(eventStartDate))
+        : 'Data a definir';
+
+      const eventTime = eventStartDate
+        ? new Intl.DateTimeFormat('pt-BR', {
+            timeStyle: 'short',
+            timeZone: 'America/Sao_Paulo',
+          }).format(new Date(eventStartDate))
+        : 'Hora a definir';
+
+      const eventLocation =
+        baseTicket.ticketType.event.locationName &&
+        baseTicket.ticketType.event.address
+          ? `${baseTicket.ticketType.event.locationName} - ${baseTicket.ticketType.event.address}`
+          : 'Local a definir';
+
+      const totalValue = Number(baseTicket.purchasePrice || 0) * tickets.length;
+      const totalPrice = new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      }).format(totalValue);
+
       await this.mailService.sendTicketsEmail(
         baseTicket.user.email,
         baseTicket.user.username,
         baseTicket.ticketType.event.title,
+        eventDate,
+        eventTime,
+        eventLocation,
+        totalPrice,
         ticketsData,
       );
 

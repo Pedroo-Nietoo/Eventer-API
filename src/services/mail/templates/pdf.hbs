@@ -6,158 +6,163 @@
  <title>Ingresso Oficial - {{eventName}}</title>
  <style>
   @page {
-   margin: 1cm;
+   margin: 0;
    size: A4;
   }
 
   body {
    margin: 0;
-   padding: 0;
+   padding: 40px;
    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-   background-color: #ffffff;
+   background-color: #f8fafc;
    color: #1e293b;
    -webkit-font-smoothing: antialiased;
   }
 
   .ticket-page-break {
    page-break-after: always;
-   padding-bottom: 20px;
+   margin-bottom: 40px;
   }
 
   .ticket-page-break:last-child {
    page-break-after: auto;
-  }
-
-  .text-uppercase {
-   text-transform: uppercase;
-  }
-
-  .text-center {
-   text-align: center;
+   margin-bottom: 0;
   }
 
   .ticket-wrapper {
    width: 100%;
-   max-width: 800px;
+   max-width: 750px;
    margin: 0 auto;
-  }
-
-  .ticket-table {
-   width: 100%;
-   border: 2px solid #cbd5e1;
-   border-radius: 8px;
-   border-collapse: collapse;
+   background: #ffffff;
+   border: 1px solid #cbd5e1;
+   border-radius: 12px;
+   overflow: hidden;
+   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
   }
 
   .ticket-header {
    background-color: #0f172a;
    color: #ffffff;
-   padding: 20px 30px;
+   padding: 25px 30px;
+   text-align: left;
   }
 
   .ticket-header h1 {
    margin: 0;
-   font-size: 22px;
+   font-size: 24px;
+   font-weight: 800;
+   text-transform: uppercase;
    letter-spacing: 1px;
   }
 
-  .ticket-body-td {
+  .ticket-body {
+   display: table;
+   width: 100%;
+   border-collapse: collapse;
+  }
+
+  .info-section {
+   display: table-cell;
    padding: 30px;
    vertical-align: top;
+   width: 65%;
+  }
+
+  .qr-section {
+   display: table-cell;
+   padding: 30px;
+   vertical-align: middle;
+   text-align: center;
+   width: 35%;
+   background-color: #f1f5f9;
+   border-left: 2px dashed #cbd5e1;
+  }
+
+  .info-grid {
+   display: table;
+   width: 100%;
+   margin-bottom: 25px;
+  }
+
+  .info-row {
+   display: table-row;
+  }
+
+  .info-cell {
+   display: table-cell;
+   padding-bottom: 20px;
+   width: 50%;
   }
 
   .label {
    font-size: 11px;
    color: #64748b;
    font-weight: bold;
+   text-transform: uppercase;
    letter-spacing: 0.5px;
    display: block;
-   margin-bottom: 4px;
-   margin-top: 20px;
-  }
-
-  .label:first-child {
-   margin-top: 0;
+   margin-bottom: 6px;
   }
 
   .value {
-   font-size: 18px;
+   font-size: 16px;
    color: #0f172a;
    font-weight: bold;
    margin: 0;
   }
 
-  .value-large {
-   font-size: 26px;
+  .value.large {
+   font-size: 20px;
    color: #2563eb;
-   font-weight: 800;
-   margin: 0;
   }
 
-  .qr-td {
-   width: 200px;
-   padding: 30px;
-   border-left: 2px dashed #cbd5e1;
-   text-align: center;
-   vertical-align: middle;
-   background-color: #fafafa;
+  .divider {
+   height: 1px;
+   background-color: #e2e8f0;
+   margin: 0 0 25px 0;
   }
 
   .qr-img {
-   width: 160px;
-   height: 160px;
-   border: 1px solid #e2e8f0;
-   padding: 8px;
+   width: 180px;
+   height: 180px;
+   border: 10px solid #ffffff;
    background-color: #ffffff;
-   border-radius: 4px;
+   border-radius: 8px;
+   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
   }
 
-  .qr-text {
-   margin-top: 10px;
-   font-size: 11px;
-   color: #64748b;
+  .qr-instructions {
+   margin-top: 15px;
+   font-size: 12px;
+   color: #475569;
    font-weight: bold;
+   text-transform: uppercase;
   }
 
-  .instructions-wrapper {
+  .ticket-id {
+   margin-top: 8px;
+   font-size: 10px;
+   color: #94a3b8;
+   font-family: monospace;
+  }
+
+  .instructions-footer {
    background-color: #f8fafc;
    padding: 20px 30px;
-   border-top: 2px solid #cbd5e1;
-  }
-
-  .instructions-title {
-   font-size: 14px;
-   color: #334155;
-   margin: 0 0 12px 0;
-  }
-
-  .instructions-list {
-   margin: 0;
-   padding-left: 20px;
-   font-size: 13px;
+   border-top: 1px solid #e2e8f0;
+   font-size: 12px;
    color: #475569;
-   line-height: 1.6;
   }
 
-  .instructions-list li {
-   margin-bottom: 6px;
+  .instructions-footer strong {
+   color: #0f172a;
   }
 
   .cut-line {
-   width: 100%;
-   border-top: 2px dashed #94a3b8;
-   margin: 40px 0;
    text-align: center;
-  }
-
-  .cut-icon {
-   display: inline-block;
-   background: #fff;
-   padding: 0 15px;
+   margin: 30px 0;
    color: #94a3b8;
    font-size: 12px;
-   position: relative;
-   top: -8px;
   }
  </style>
 </head>
@@ -166,46 +171,66 @@
  {{#each tickets}}
  <div class="ticket-page-break">
   <div class="ticket-wrapper">
-   <table class="ticket-table">
-    <tr>
-     <td colspan="2" class="ticket-header">
-      <h1 class="text-uppercase">Voucher de Acesso</h1>
-     </td>
-    </tr>
-    <tr>
-     <td class="ticket-body-td">
-      <span class="label text-uppercase">Evento</span>
-      <p class="value-large text-uppercase">{{../eventName}}</p>
 
-      <span class="label text-uppercase">Participante</span>
-      <p class="value">{{this.attendeeName}}</p>
-
-      <span class="label text-uppercase">Comprador</span>
-      <p class="value" style="font-size: 14px; color: #64748b; font-weight: normal;">{{../userName}}</p>
-
-      <span class="label text-uppercase">Tipo de Ingresso</span>
-      <p class="value">{{this.ticketType}}</p>
-     </td>
-     <td class="qr-td">
-      <img class="qr-img" src="{{this.qrCodeBase64Pdf}}" alt="QR Code" />
-      <div class="qr-text text-uppercase">Entrada Única</div>
-     </td>
-    </tr>
-    <tr>
-     <td colspan="2" class="instructions-wrapper">
-      <h3 class="instructions-title text-uppercase">Orientações Importantes</h3>
-      <ul class="instructions-list">
-       <li><strong>Brilho da tela:</strong> Aumente o brilho do celular ao máximo na portaria para a leitura do QR Code.
-       </li>
-       <li><strong>Documento:</strong> É obrigatória a apresentação de documento oficial com foto.</li>
-       <li><strong>Segurança:</strong> Não compartilhe a imagem do seu QR Code. Ele é de uso único.</li>
-      </ul>
-     </td>
-    </tr>
-   </table>
-   <div class="cut-line">
-    <span class="cut-icon">✂️ Dobre ou corte nesta linha</span>
+   <div class="ticket-header">
+    <h1>{{../eventName}}</h1>
    </div>
+
+   <div class="ticket-body">
+    <div class="info-section">
+
+     <div class="info-grid">
+      <div class="info-row">
+       <div class="info-cell">
+        <span class="label">Data e Hora</span>
+        <p class="value">{{../eventDate}} às {{../eventTime}}</p>
+       </div>
+       <div class="info-cell">
+        <span class="label">Local</span>
+        <p class="value" style="font-size: 14px;">{{../eventLocation}}</p>
+       </div>
+      </div>
+     </div>
+
+     <div class="divider"></div>
+
+     <div class="info-grid">
+      <div class="info-row">
+       <div class="info-cell">
+        <span class="label">Participante</span>
+        <p class="value large text-uppercase">{{this.attendeeName}}</p>
+       </div>
+       <div class="info-cell">
+        <span class="label">Tipo de Ingresso</span>
+        <p class="value">{{this.ticketType}}</p>
+       </div>
+      </div>
+      <div class="info-row" style="margin-top: 20px;">
+       <div class="info-cell">
+        <span class="label">Comprador</span>
+        <p class="value" style="font-weight: normal; font-size: 14px;">{{../userName}}</p>
+       </div>
+      </div>
+     </div>
+
+    </div>
+
+    <div class="qr-section">
+     <img class="qr-img" src="{{this.qrCodeBase64Pdf}}" alt="QR Code Ingresso" />
+     <div class="qr-instructions">Apresente na Portaria</div>
+     <div class="ticket-id">ID: {{this.ticketId}}</div>
+    </div>
+   </div>
+
+   <div class="instructions-footer">
+    <strong>Importante:</strong> Este ingresso é nominal e intransferível. É obrigatória a apresentação do QR Code
+    oficial na portaria do evento. Aumente o brilho da tela do seu smartphone para facilitar a
+    leitura do código QR.
+   </div>
+
+  </div>
+  <div class="cut-line">
+   - - - - - - - - - - - - - ✂️ Dobre ou corte nesta linha - - - - - - - - - - - - -
   </div>
  </div>
  {{/each}}

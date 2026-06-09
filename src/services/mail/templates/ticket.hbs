@@ -18,15 +18,15 @@
     }
 
     body {
-      background-color: #f4f4f5;
+      background-color: #f1f5f9;
       -webkit-font-smoothing: antialiased;
-      color: #3f3f46;
+      color: #334155;
     }
 
     .wrapper {
       width: 100%;
       table-layout: fixed;
-      background-color: #f4f4f5;
+      background-color: #f1f5f9;
       padding: 40px 0;
     }
 
@@ -35,123 +35,113 @@
       max-width: 600px;
       margin: 0 auto;
       border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
       overflow: hidden;
     }
 
     .header {
-      background-color: #18181b;
-      padding: 30px;
+      background-color: #2563eb;
+      padding: 35px 30px;
       text-align: center;
       color: #ffffff;
     }
 
     .header h1 {
-      font-size: 22px;
-      font-weight: 600;
-      letter-spacing: 1px;
-      text-transform: uppercase;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      font-size: 16px;
+      opacity: 0.9;
     }
 
     .content {
       padding: 40px 35px;
-      line-height: 1.6;
     }
 
     .greeting {
       font-size: 20px;
-      font-weight: 600;
-      color: #18181b;
+      font-weight: 700;
+      color: #0f172a;
       margin-bottom: 15px;
     }
 
     .intro-text {
       font-size: 16px;
-      color: #52525b;
-      margin-bottom: 30px;
-    }
-
-    .ticket-card {
-      background-color: #fafafa;
-      border: 2px dashed #e4e4e7;
-      border-radius: 16px;
-      padding: 35px 20px;
-      text-align: left;
+      color: #475569;
+      line-height: 1.6;
       margin-bottom: 35px;
     }
 
-    .event-title {
-      font-size: 22px;
-      font-weight: 800;
-      color: #2563eb;
-      margin-bottom: 20px;
-      text-transform: uppercase;
-      text-align: center;
+    .info-blocks {
+      display: block;
+      margin-bottom: 30px;
     }
 
-    .summary-box {
-      background: #ffffff;
-      padding: 20px;
+    .info-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
-      border: 1px solid #e4e4e7;
+      padding: 20px;
+      margin-bottom: 15px;
     }
 
-    .summary-title {
-      font-size: 16px;
+    .info-card-title {
+      font-size: 12px;
       font-weight: 700;
-      color: #0f172a;
-      margin-bottom: 15px;
-      text-transform: uppercase;
-      border-bottom: 1px solid #e4e4e7;
-      padding-bottom: 10px;
-    }
-
-    .summary-item {
-      font-size: 15px;
-      color: #3f3f46;
-      margin-bottom: 8px;
-    }
-
-    .instructions-box {
-      background-color: #f8fafc;
-      border-left: 4px solid #2563eb;
-      padding: 25px;
-      border-radius: 0 8px 8px 0;
-    }
-
-    .instructions-box h3 {
-      font-size: 16px;
-      color: #0f172a;
-      margin-bottom: 15px;
+      color: #64748b;
       text-transform: uppercase;
       letter-spacing: 0.5px;
+      margin-bottom: 15px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
     }
 
-    .instructions-list {
-      padding-left: 20px;
-      color: #475569;
-      font-size: 14px;
+    .detail-row {
+      margin-bottom: 10px;
+      font-size: 15px;
+      color: #334155;
     }
 
-    .instructions-list li {
-      margin-bottom: 12px;
-    }
-
-    .instructions-list li:last-child {
+    .detail-row:last-child {
       margin-bottom: 0;
     }
 
-    .instructions-list strong {
-      color: #1e293b;
+    .detail-row strong {
+      color: #0f172a;
+      display: inline-block;
+      width: 130px;
+    }
+
+    .alert-box {
+      background-color: #fffbeb;
+      border-left: 4px solid #f59e0b;
+      padding: 20px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 20px;
+    }
+
+    .alert-box h3 {
+      font-size: 15px;
+      color: #b45309;
+      margin-bottom: 10px;
+    }
+
+    .alert-box p {
+      font-size: 14px;
+      color: #78350f;
+      line-height: 1.5;
     }
 
     .footer {
       text-align: center;
       padding: 30px;
-      background-color: #fafafa;
-      border-top: 1px solid #e4e4e7;
-      color: #a1a1aa;
-      font-size: 12px;
+      background-color: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      color: #94a3b8;
+      font-size: 13px;
       line-height: 1.5;
     }
 
@@ -166,38 +156,52 @@
 <body>
   <div class="wrapper">
     <div class="main-box">
+
       <div class="header">
-        <h1>Confirmação de Compra</h1>
+        <h1>Ingressos Confirmados! 🎉</h1>
+        <p>Prepare-se para o {{eventName}}</p>
       </div>
+
       <div class="content">
         <h2 class="greeting">Olá, {{userName}}!</h2>
-        <p class="intro-text">Seu pagamento foi aprovado! 🎉 Em anexo a este e-mail, você encontrará um arquivo PDF
-          contendo os seus ingressos.</p>
+        <p class="intro-text">
+          Seu pagamento foi aprovado e seus ingressos já estão garantidos.
+          <strong>O arquivo PDF oficial está anexado a este e-mail.</strong> Você pode apresentá-lo direto na tela do
+          seu celular no dia do evento.
+        </p>
 
-        <div class="ticket-card">
-          <h2 class="event-title">{{eventName}}</h2>
-          <div class="summary-box">
-            <div class="summary-title">Resumo do Pedido</div>
-            <div class="summary-item"><strong>Data e Hora:</strong> {{orderDate}}</div>
-            <div class="summary-item"><strong>Itens:</strong> {{quantity}}x Ingresso {{ticketType}}</div>
+        <div class="info-blocks">
+
+          <div class="info-card">
+            <div class="info-card-title">Sobre o Evento</div>
+            <div class="detail-row"><strong>Data:</strong> {{eventDate}}</div>
+            <div class="detail-row"><strong>Horário:</strong> {{eventTime}}</div>
+            <div class="detail-row"><strong>Local:</strong> {{eventLocation}}</div>
           </div>
+
+          <div class="info-card">
+            <div class="info-card-title">Resumo do Pedido</div>
+            <div class="detail-row"><strong>Data da Compra:</strong> {{orderDate}}</div>
+            <div class="detail-row"><strong>Ingressos:</strong> {{quantity}}x {{ticketType}}</div>
+            <div class="detail-row"><strong>Total Pago:</strong> {{totalPrice}}</div>
+          </div>
+
         </div>
 
-        <div class="instructions-box">
-          <h3>Orientações para o dia do evento:</h3>
-          <ul class="instructions-list">
-            <li><strong>Baixe o PDF em anexo:</strong> Apresente os ingressos na tela do celular ou impressos.</li>
-            <li><strong>Brilho da tela:</strong> Ao chegar na portaria, aumente o brilho do celular ao máximo.</li>
-            <li><strong>Documento oficial:</strong> Tenha em mãos um documento original com foto.</li>
-            <li><strong>Segurança:</strong> O QR Code é de uso único. O primeiro a ser lido invalidará os demais.</li>
-          </ul>
+        <div class="alert-box">
+          <h3>⚠️ Atenção no dia do evento</h3>
+          <p>Lembre-se: O QR Code do seu ingresso é único e confidencial. Não
+            compartilhe fotos dele nas redes sociais, pois o primeiro escaneamento invalidará os demais.</p>
         </div>
+
       </div>
+
       <div class="footer">
         <p>Este é um e-mail automático, por favor não responda.</p>
-        <p>Precisa de ajuda? Entre em contato com o <a href="mailto:suporte@seuevento.com.br"
-            class="support-link">suporte oficial</a>.</p>
+        <p>Precisa de ajuda? Fale com o <a href="mailto:suporte@seuevento.com.br" class="support-link">suporte
+            oficial</a>.</p>
       </div>
+
     </div>
   </div>
 </body>

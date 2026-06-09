@@ -32,6 +32,7 @@ describe('TicketEmailProcessor', () => {
 
  const mockTicket = {
   id: 'ticket-123',
+  purchasePrice: 150.00,
   user: {
    email: 'usuario@teste.com',
    username: 'João Silva',
@@ -40,6 +41,9 @@ describe('TicketEmailProcessor', () => {
    name: 'VIP',
    event: {
     title: 'Festival de Música',
+    eventStartDate: new Date('2026-10-10T20:00:00.000Z'),
+    locationName: 'Arena Principal',
+    address: 'Rua das Flores, 123',
    },
   },
  };
@@ -77,12 +81,21 @@ describe('TicketEmailProcessor', () => {
 
   await processor.process(mockJob);
 
+  const expectedEventDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(mockTicket.ticketType.event.eventStartDate);
+  const expectedEventTime = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(mockTicket.ticketType.event.eventStartDate);
+  const expectedEventLocation = `${mockTicket.ticketType.event.locationName} - ${mockTicket.ticketType.event.address}`;
+  const expectedTotalPrice = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(mockTicket.purchasePrice * 1);
+
   expect(ticketsRepository.findByIdWithRelations).toHaveBeenCalledWith('ticket-123');
   expect(generateQrCodeImageService.execute).toHaveBeenCalledWith('token-abc');
   expect(mailService.sendTicketsEmail).toHaveBeenCalledWith(
    'usuario@teste.com',
    'João Silva',
    'Festival de Música',
+   expectedEventDate,
+   expectedEventTime,
+   expectedEventLocation,
+   expectedTotalPrice,
    [{
     ticketId: 'ticket-123',
     ticketType: 'VIP',

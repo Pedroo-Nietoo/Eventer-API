@@ -25,6 +25,10 @@ export class MailService {
     to: string,
     userName: string,
     eventName: string,
+    eventDate: string,
+    eventTime: string,
+    eventLocation: string,
+    totalPrice: string,
     tickets: TicketMailData[],
   ): Promise<boolean> {
     try {
@@ -52,10 +56,15 @@ export class MailService {
       const templateData = {
         userName,
         eventName,
+        eventDate,
+        eventTime,
+        eventLocation,
         orderDate,
+        totalPrice,
         ticketType: tickets[0]?.ticketType,
         quantity: tickets.length,
         tickets: tickets.map((t) => ({
+          ticketId: t.ticketId,
           ticketType: t.ticketType,
           attendeeName: t.attendeeName,
           qrCodeBase64Pdf: `data:image/png;base64,${t.qrCodeBuffer.toString('base64')}`,

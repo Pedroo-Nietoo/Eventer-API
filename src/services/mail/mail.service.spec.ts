@@ -64,6 +64,10 @@ describe('MailService', () => {
       to: 'cliente@test.com',
       userName: 'Pedro Nieto',
       eventName: 'Dev Conference',
+      eventDate: '10/10/2026',
+      eventTime: '20:00',
+      eventLocation: 'Centro de Convenções - Rua Principal, 100',
+      totalPrice: 'R$ 150,00',
       tickets: [
         {
           ticketId: 't-1',
@@ -81,6 +85,10 @@ describe('MailService', () => {
         emailParams.to,
         emailParams.userName,
         emailParams.eventName,
+        emailParams.eventDate,
+        emailParams.eventTime,
+        emailParams.eventLocation,
+        emailParams.totalPrice,
         emailParams.tickets,
       );
 
@@ -98,6 +106,10 @@ describe('MailService', () => {
           emailParams.to,
           emailParams.userName,
           emailParams.eventName,
+          emailParams.eventDate,
+          emailParams.eventTime,
+          emailParams.eventLocation,
+          emailParams.totalPrice,
           emailParams.tickets,
         )
       ).rejects.toThrow(InternalServerErrorException);
@@ -114,6 +126,10 @@ describe('MailService', () => {
           emailParams.to,
           emailParams.userName,
           emailParams.eventName,
+          emailParams.eventDate,
+          emailParams.eventTime,
+          emailParams.eventLocation,
+          emailParams.totalPrice,
           emailParams.tickets,
         )
       ).rejects.toThrow(InternalServerErrorException);
@@ -127,6 +143,10 @@ describe('MailService', () => {
           emailParams.to,
           emailParams.userName,
           emailParams.eventName,
+          emailParams.eventDate,
+          emailParams.eventTime,
+          emailParams.eventLocation,
+          emailParams.totalPrice,
           emailParams.tickets,
         )
       ).rejects.toThrow(InternalServerErrorException);
