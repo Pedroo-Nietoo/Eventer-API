@@ -70,7 +70,10 @@ async function runSeed() {
       description: 'O maior evento de tecnologia e startups da região.',
       coverImageUrl: 'https://exemplo.com/imagem-evento.jpg',
       isAgeRestricted: false,
-      eventDate: new Date(new Date().setMonth(new Date().getMonth() + 2)),
+      eventStartDate: new Date(new Date().setMonth(new Date().getMonth() + 2)),
+      eventEndDate: new Date(new Date().setMonth(new Date().getMonth() + 2)),
+      locationName: 'Centro de Convenções',
+      address: 'Av. das Nações, 5000 - Cidade, Estado',
       organizer: organizerUser,
       location: {
         type: 'Point',

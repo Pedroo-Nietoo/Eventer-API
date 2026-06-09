@@ -27,25 +27,32 @@ export class CreateEventDto {
   @IsString()
   coverImageUrl!: string;
 
-  @ApiProperty({
-    example: false,
-    description: 'Se true, o evento é restrito por idade',
-  })
+  @ApiProperty({ example: false })
   @IsBoolean()
   isAgeRestricted!: boolean;
 
-  @ApiProperty({
-    example: false,
-    description: 'Se true, o evento requer apresentação de documento',
-  })
-  @IsBoolean()
+  @ApiProperty({ example: false })
   @IsBoolean()
   requiresDocument!: boolean;
 
   @ApiProperty({ example: '2026-12-31T21:00:00Z' })
-  @IsString()
   @IsDateString()
-  eventDate!: Date;
+  eventStartDate!: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-31T23:59:00Z' })
+  @IsDateString()
+  @IsOptional()
+  eventEndDate!: Date;
+
+  @ApiPropertyOptional({ example: 'Centro Multiuso' })
+  @IsString()
+  @IsOptional()
+  locationName!: string;
+
+  @ApiPropertyOptional({ example: 'Rua das Flores, 123' })
+  @IsString()
+  @IsOptional()
+  address!: string;
 
   @ApiProperty({ example: -23.55052 })
   @IsNumber()

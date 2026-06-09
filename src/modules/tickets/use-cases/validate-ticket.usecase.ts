@@ -8,10 +8,11 @@ import { TicketStatus } from '@tickets/entities/ticket.entity';
 import { TicketsRepository } from '@tickets/repository/ticket.repository';
 import { ValidateTicketResponseDto } from '@tickets/dto/validate-ticket-response.dto';
 import { UserRole } from '@common/enums/role.enum';
+import { Event } from '@events/entities/event.entity';
 
 @Injectable()
 export class ValidateTicketUseCase {
-  constructor(private readonly ticketsRepository: TicketsRepository) {}
+  constructor(private readonly ticketsRepository: TicketsRepository) { }
 
   async execute(
     qrCodeString: string,
@@ -40,9 +41,9 @@ export class ValidateTicketUseCase {
     if (ticket.status === TicketStatus.CANCELLED)
       throw new BadRequestException('Este ingresso está cancelado.');
 
-    if (!event || !this.validateDate(event.eventDate.toString())) {
+    if (!event || !this.isEventActive(event)) {
       throw new BadRequestException(
-        'Este ingresso ainda não pode ser validado. O evento ocorrerá em breve.',
+        'Este ingresso não pode ser validado fora do período de duração do evento.',
       );
     }
 
@@ -59,9 +60,11 @@ export class ValidateTicketUseCase {
     };
   }
 
-  private validateDate(eventDate: string): boolean {
+  private isEventActive(event: Event): boolean {
     const now = new Date();
-    const event = new Date(eventDate);
-    return now.getTime() >= event.getTime();
+    const isStarted = now >= event.eventStartDate;
+    const isNotFinished = event.eventEndDate ? now <= event.eventEndDate : true;
+
+    return isStarted && isNotFinished;
   }
 }

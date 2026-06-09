@@ -37,8 +37,17 @@ export class Event {
   @Column({ name: 'requires_document', type: 'boolean', default: false })
   requiresDocument!: boolean;
 
-  @Column({ type: 'timestamp' })
-  eventDate!: Date;
+  @Column({ name: 'event_start_date', type: 'timestamp' })
+  eventStartDate!: Date;
+
+  @Column({ name: 'event_end_date', type: 'timestamp' })
+  eventEndDate!: Date;
+
+  @Column({ name: 'location_name', type: 'varchar' })
+  locationName!: string;
+
+  @Column({ name: 'address', type: 'text' })
+  address!: string;
 
   @Index({ spatial: true })
   @Column({

@@ -32,7 +32,16 @@ export class EventResponseDto {
   requiresDocument!: boolean;
 
   @ApiProperty({ example: '2026-12-31T21:00:00Z' })
-  eventDate!: Date;
+  eventStartDate!: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-31T23:59:00Z' })
+  eventEndDate?: Date;
+
+  @ApiPropertyOptional({ example: 'Centro Multiuso' })
+  locationName!: string;
+
+  @ApiPropertyOptional({ example: 'Rua das Flores, 123' })
+  address!: string;
 
   @ApiProperty({
     example: { latitude: -23.55, longitude: -46.63, distance: 1.5 },

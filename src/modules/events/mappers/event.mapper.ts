@@ -10,7 +10,10 @@ export interface NearbyEventRaw {
   coverImageUrl: string;
   isAgeRestricted: boolean;
   requiresDocument: boolean;
-  eventDate: Date;
+  eventStartDate: Date;
+  eventEndDate: Date;
+  locationName: string;
+  address: string;
   createdAt: Date;
   latitude: string | number;
   longitude: string | number;
@@ -28,12 +31,15 @@ export class EventMapper {
       coverImageUrl: entity.coverImageUrl,
       isAgeRestricted: entity.isAgeRestricted,
       requiresDocument: entity.requiresDocument,
-      eventDate: entity.eventDate,
+      eventStartDate: entity.eventStartDate,
+      eventEndDate: entity.eventEndDate,
+      locationName: entity.locationName,
+      address: entity.address,
       location: entity.location
         ? {
-            longitude: entity.location.coordinates[0],
-            latitude: entity.location.coordinates[1],
-          }
+          longitude: entity.location.coordinates[0],
+          latitude: entity.location.coordinates[1],
+        }
         : undefined,
       createdAt: entity.createdAt,
     };
@@ -53,7 +59,10 @@ export class EventMapper {
       coverImageUrl: raw.coverImageUrl,
       isAgeRestricted: raw.isAgeRestricted,
       requiresDocument: raw.requiresDocument,
-      eventDate: raw.eventDate,
+      eventStartDate: raw.eventStartDate,
+      eventEndDate: raw.eventEndDate,
+      locationName: raw.locationName,
+      address: raw.address,
       createdAt: raw.createdAt,
       location: {
         latitude: Number(raw.latitude),

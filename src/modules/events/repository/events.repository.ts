@@ -28,7 +28,10 @@ export class EventsRepository extends BaseRepository<Event> {
         'event.coverImageUrl AS "coverImageUrl"',
         'event.isAgeRestricted AS "isAgeRestricted"',
         'event.requiresDocument AS "requiresDocument"',
-        'event.eventDate AS "eventDate"',
+        'event.eventStartDate AS "eventStartDate"',
+        'event.eventEndDate AS "eventEndDate"',
+        'event.locationName AS "locationName"',
+        'event.address AS address',
         'event.createdAt AS "createdAt"',
       ])
       .addSelect(`ST_Distance(event.location, ${point})`, 'distance')
@@ -57,7 +60,7 @@ export class EventsRepository extends BaseRepository<Event> {
   ): Promise<[Event[], number]> {
     return this.eventsRepo.findAndCount({
       where: { organizerId },
-      order: { eventDate: 'ASC' },
+      order: { eventStartDate: 'ASC' },
       skip,
       take: limit,
     });
