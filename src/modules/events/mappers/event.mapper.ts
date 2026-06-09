@@ -37,9 +37,9 @@ export class EventMapper {
       address: entity.address,
       location: entity.location
         ? {
-          longitude: entity.location.coordinates[0],
-          latitude: entity.location.coordinates[1],
-        }
+            longitude: entity.location.coordinates[0],
+            latitude: entity.location.coordinates[1],
+          }
         : undefined,
       createdAt: entity.createdAt,
     };

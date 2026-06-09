@@ -12,7 +12,7 @@ import { Event } from '@events/entities/event.entity';
 
 @Injectable()
 export class ValidateTicketUseCase {
-  constructor(private readonly ticketsRepository: TicketsRepository) { }
+  constructor(private readonly ticketsRepository: TicketsRepository) {}
 
   async execute(
     qrCodeString: string,
