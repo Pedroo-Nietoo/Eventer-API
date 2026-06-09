@@ -50,7 +50,6 @@ describe('DeleteUserUseCase', () => {
  describe('execute', () => {
   const userId = 'uuid-pedro-123';
 
-  const mockAdmin: AuthenticatedUser = { id: 'admin-999', role: UserRole.ADMIN };
   const mockSelf: AuthenticatedUser = { id: userId, role: UserRole.USER };
   const mockOtherUser: AuthenticatedUser = { id: 'user-456', role: UserRole.USER };
 
@@ -64,17 +63,7 @@ describe('DeleteUserUseCase', () => {
    expect(mockLogoutUseCase.execute).toHaveBeenCalledWith(userId);
   });
 
-  it('deve realizar o soft delete com sucesso se for ADMIN (mesmo de outro ID)', async () => {
-   mockUsersRepository.softDelete.mockResolvedValueOnce({ affected: 1 });
-   mockLogoutUseCase.execute.mockResolvedValueOnce(undefined);
-
-   await expect(useCase.execute(userId, mockAdmin)).resolves.not.toThrow();
-
-   expect(mockUsersRepository.softDelete).toHaveBeenCalledWith(userId);
-   expect(mockLogoutUseCase.execute).toHaveBeenCalledWith(userId);
-  });
-
-  it('deve lançar ForbiddenException se não for o dono e não for ADMIN', async () => {
+  it('deve lançar ForbiddenException se não for o dono do perfil', async () => {
    await expect(useCase.execute(userId, mockOtherUser)).rejects.toThrow(
     new ForbiddenException('Você não tem permissão para excluir este perfil.')
    );

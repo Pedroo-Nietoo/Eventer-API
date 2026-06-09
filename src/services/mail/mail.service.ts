@@ -9,13 +9,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
-
-interface TicketMailData {
-  ticketId: string;
-  ticketType: string;
-  attendeeName: string;
-  qrCodeBuffer: Buffer;
-}
+import { TicketMailData } from '@common/interfaces/ticket-mail-data.interface';
 
 @Injectable()
 export class MailService {
@@ -135,6 +129,58 @@ export class MailService {
       throw new InternalServerErrorException(
         'Não foi possível enviar os ingressos.',
       );
+    }
+  }
+
+  async sendDeletionWarningEmail(
+    to: string,
+    userName: string,
+  ): Promise<boolean> {
+    try {
+      const templatePath = path.join(
+        __dirname,
+        'templates',
+        'deletion-warning.hbs',
+      );
+      let templateFile: string;
+
+      try {
+        templateFile = await fs.readFile(templatePath, 'utf8');
+      } catch {
+        templateFile = `
+          <h2>Aviso de Exclusão de Conta</h2>
+          <p>Olá, {{userName}},</p>
+          <p>Gostaríamos de lembrar que a exclusão permanente da sua conta ocorrerá em 7 dias, conforme a sua solicitação.</p>
+          <p>Caso tenha mudado de ideia e deseje cancelar este processo, você pode reativar o seu acesso a qualquer momento. Para isso, basta realizar o login normalmente em nosso sistema antes do término deste prazo.</p>
+          <br>
+          <p>Atenciosamente,<br>Equipe Eventer</p>
+        `;
+      }
+
+      const compiledHtml = handlebars.compile(templateFile)({ userName });
+
+      const { data, error } = await this.resend.emails.send({
+        from: 'Eventer API <onboarding@resend.dev>',
+        to: [to],
+        subject: '⚠️ Sua conta será deletada em 7 dias',
+        html: compiledHtml,
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      this.logger.log(
+        `E-mail de aviso de deleção enviado para ${to}! ID: ${data?.id}`,
+      );
+      return true;
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Erro desconhecido';
+      this.logger.error(
+        `Falha ao enviar e-mail de aviso para ${to}: ${message}`,
+      );
+      return false;
     }
   }
 }

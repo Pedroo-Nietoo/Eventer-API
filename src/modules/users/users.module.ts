@@ -10,6 +10,8 @@ import { DeleteUserUseCase } from './use-cases/delete-user.usecase';
 import { ListUsersUseCase } from './use-cases/list-users.usecase';
 import { FindUserByEmailUseCase } from './use-cases/find-user-by-email.usecase';
 import { AuthModule } from '@auth/auth.module';
+import { UserCleanupCron } from './cron/user-cleanup.cron';
+import { MailService } from '@services/mail/mail.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([User]), forwardRef(() => AuthModule)],
@@ -22,6 +24,8 @@ import { AuthModule } from '@auth/auth.module';
     FindUserByEmailUseCase,
     UpdateUserUseCase,
     DeleteUserUseCase,
+    UserCleanupCron,
+    MailService,
   ],
   exports: [UsersRepository, FindUserByEmailUseCase],
 })

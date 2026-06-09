@@ -54,7 +54,6 @@ describe('UpdateUserUseCase', () => {
       password: 'old_hashed_password',
     };
 
-    const mockAdmin: AuthenticatedUser = { id: 'admin-999', role: UserRole.ADMIN };
     const mockSelf: AuthenticatedUser = { id: userId, role: UserRole.USER };
     const mockOtherUser: AuthenticatedUser = { id: 'user-456', role: UserRole.USER };
 
@@ -78,14 +77,7 @@ describe('UpdateUserUseCase', () => {
       expect(result).toEqual(updatedUser);
     });
 
-    it('deve atualizar o usuário com sucesso se o usuário for ADMIN', async () => {
-      mockUsersRepository.findById.mockResolvedValueOnce({ ...mockUser });
-      mockUsersRepository.save.mockResolvedValueOnce({ ...mockUser, username: 'novo' });
-
-      await expect(useCase.execute(userId, { username: 'novo' }, mockAdmin)).resolves.toBeDefined();
-    });
-
-    it('deve lançar ForbiddenException se não for dono e não for ADMIN', async () => {
+    it('deve lançar ForbiddenException se não for o dono do perfil', async () => {
       await expect(useCase.execute(userId, { username: 'novo' }, mockOtherUser)).rejects.toThrow(
         new ForbiddenException('Você não tem permissão para alterar este perfil.')
       );

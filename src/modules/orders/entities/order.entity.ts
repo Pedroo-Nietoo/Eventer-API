@@ -31,7 +31,7 @@ export class Order {
   })
   status: OrderStatus;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: User;
 

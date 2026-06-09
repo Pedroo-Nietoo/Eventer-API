@@ -14,7 +14,6 @@ import { UserResponseDto } from '@users/dto/user-response.dto';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { User } from '@users/entities/user.entity';
 import { AuthenticatedUser } from '@common/decorators/current-user.decorator';
-import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
 export class UpdateUserUseCase {
@@ -27,7 +26,7 @@ export class UpdateUserUseCase {
     dto: UpdateUserDto,
     currentUser: AuthenticatedUser,
   ): Promise<UserResponseDto> {
-    if (currentUser.role !== UserRole.ADMIN && currentUser.id !== id) {
+    if (currentUser.id !== id) {
       throw new ForbiddenException(
         'Você não tem permissão para alterar este perfil.',
       );

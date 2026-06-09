@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere } from 'typeorm';
+import { Repository, FindOptionsWhere, Between, LessThan } from 'typeorm';
 
 import { BaseRepository } from '@common/repository/base.repository';
 import { User } from '@users/entities/user.entity';
@@ -18,8 +18,17 @@ export class UsersRepository extends BaseRepository<User> {
     return this.usersRepo
       .createQueryBuilder('user')
       .addSelect('user.password')
+      .addSelect('user.deletedAt')
       .where('user.email = :email', { email })
+      .withDeleted()
       .getOne();
+  }
+
+  async findByIdWithDeleted(id: string): Promise<User | null> {
+    return this.usersRepo.findOne({
+      where: { id },
+      withDeleted: true,
+    });
   }
 
   async findPaginated(
@@ -35,5 +44,30 @@ export class UsersRepository extends BaseRepository<User> {
         createdAt: 'DESC',
       },
     });
+  }
+
+  async findPendingDeletionWarning(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<User[]> {
+    return this.usersRepo.find({
+      where: { deletedAt: Between(startDate, endDate) },
+      withDeleted: true,
+    });
+  }
+
+  async findExpiredForHardDelete(maxDate: Date): Promise<User[]> {
+    return this.usersRepo.find({
+      where: { deletedAt: LessThan(maxDate) },
+      withDeleted: true,
+    });
+  }
+
+  async restoreAccount(id: string): Promise<void> {
+    await this.usersRepo.restore(id);
+  }
+
+  async hardDelete(id: string): Promise<void> {
+    await this.usersRepo.delete(id);
   }
 }

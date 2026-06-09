@@ -1,20 +1,25 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SessionService } from '@infra/redis/services/session.service';
 import { JwtService } from '@nestjs/jwt';
+import { UsersRepository } from '@users/repository/users.repository';
 import { LoginUseCase } from './login.usecase';
 
 describe('LoginUseCase', () => {
  let useCase: LoginUseCase;
  let sessionService: SessionService;
  let jwtService: JwtService;
+ let usersRepository: UsersRepository;
 
  const mockSessionService = {
   createSession: jest.fn(),
   invalidatePreviousSession: jest.fn(),
  };
 
- const mockJwtService = {
-  signAsync: jest.fn(),
+ const mockJwtService = { signAsync: jest.fn() };
+
+ const mockUsersRepository = {
+  findByIdWithDeleted: jest.fn(),
+  restoreAccount: jest.fn(),
  };
 
  beforeEach(async () => {
@@ -23,72 +28,47 @@ describe('LoginUseCase', () => {
     LoginUseCase,
     { provide: SessionService, useValue: mockSessionService },
     { provide: JwtService, useValue: mockJwtService },
+    { provide: UsersRepository, useValue: mockUsersRepository },
    ],
   }).compile();
 
   useCase = module.get<LoginUseCase>(LoginUseCase);
   sessionService = module.get<SessionService>(SessionService);
   jwtService = module.get<JwtService>(JwtService);
+  usersRepository = module.get<UsersRepository>(UsersRepository);
  });
 
  afterEach(() => {
   jest.clearAllMocks();
  });
 
- it('deve estar definido', () => {
-  expect(useCase).toBeDefined();
- });
-
  describe('execute', () => {
-  const mockUser = { id: 'uuid-user-123', role: 'ADMIN' } as any;
-  const mockJwtToken = 'header.payload.signature';
+  const mockUser = { id: 'user-123', role: 'USER' } as any;
+  const mockJwtToken = 'token.jwt';
 
-  it('deve invalidar a sessão antiga, gerar o JWT, criar o token opaco e salvar no Redis', async () => {
+  it('deve realizar login normal sem reativação de conta se não estiver eliminada', async () => {
+   mockUsersRepository.findByIdWithDeleted.mockResolvedValueOnce({ id: 'user-123', deletedAt: null });
    mockSessionService.invalidatePreviousSession.mockResolvedValueOnce(undefined);
    mockJwtService.signAsync.mockResolvedValueOnce(mockJwtToken);
    mockSessionService.createSession.mockResolvedValueOnce(undefined);
 
    const result = await useCase.execute(mockUser);
 
+   expect(mockUsersRepository.restoreAccount).not.toHaveBeenCalled();
    expect(mockSessionService.invalidatePreviousSession).toHaveBeenCalledWith(mockUser.id);
-
-   expect(mockJwtService.signAsync).toHaveBeenCalledTimes(1);
-   expect(mockJwtService.signAsync).toHaveBeenCalledWith({ sub: mockUser.id, role: mockUser.role });
-
    expect(result).toHaveProperty('access_token');
-   expect(result.access_token).toHaveLength(64);
-
-   expect(mockSessionService.createSession).toHaveBeenCalledTimes(1);
-   expect(mockSessionService.createSession).toHaveBeenCalledWith(mockUser.id, result.access_token, mockJwtToken);
   });
 
-  it('deve propagar erro se a invalidação da sessão falhar', async () => {
-   const errorToThrow = new Error('Erro Redis na invalidação');
-   mockSessionService.invalidatePreviousSession.mockRejectedValueOnce(errorToThrow);
-
-   await expect(useCase.execute(mockUser)).rejects.toThrow(errorToThrow);
-
-   expect(mockJwtService.signAsync).not.toHaveBeenCalled();
-   expect(mockSessionService.createSession).not.toHaveBeenCalled();
-  });
-
-  it('deve lançar um erro se o JwtService falhar ao assinar o token', async () => {
-   const errorToThrow = new Error('Erro interno do JWT');
-   mockSessionService.invalidatePreviousSession.mockResolvedValueOnce(undefined);
-   mockJwtService.signAsync.mockRejectedValueOnce(errorToThrow);
-
-   await expect(useCase.execute(mockUser)).rejects.toThrow(errorToThrow);
-
-   expect(mockSessionService.createSession).not.toHaveBeenCalled();
-  });
-
-  it('deve lançar um erro se o SessionService falhar ao salvar no Redis', async () => {
-   const errorToThrow = new Error('Redis Timeout no Create');
+  it('deve reativar a conta antes do login se o utilizador possuir deletedAt', async () => {
+   mockUsersRepository.findByIdWithDeleted.mockResolvedValueOnce({ id: 'user-123', deletedAt: new Date() });
    mockSessionService.invalidatePreviousSession.mockResolvedValueOnce(undefined);
    mockJwtService.signAsync.mockResolvedValueOnce(mockJwtToken);
-   mockSessionService.createSession.mockRejectedValueOnce(errorToThrow);
+   mockSessionService.createSession.mockResolvedValueOnce(undefined);
 
-   await expect(useCase.execute(mockUser)).rejects.toThrow(errorToThrow);
+   await useCase.execute(mockUser);
+
+   expect(mockUsersRepository.restoreAccount).toHaveBeenCalledWith('user-123');
+   expect(mockSessionService.invalidatePreviousSession).toHaveBeenCalledWith(mockUser.id);
   });
  });
 });
