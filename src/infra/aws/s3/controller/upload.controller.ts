@@ -14,7 +14,7 @@ export class UploadController {
     return this.storageService.generatePresignedUrl(
       body.fileName,
       body.contentType,
-      body.folder,
+      body.folder as 'users' | 'events',
     );
   }
 }

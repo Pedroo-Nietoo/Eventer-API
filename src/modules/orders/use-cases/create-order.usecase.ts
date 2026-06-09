@@ -21,7 +21,7 @@ export class CreateOrderUseCase {
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly stripeService: StripeService,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
   async execute(userId: string, dto: CreateOrderDto) {
     const { ticketTypeId, quantity, attendees } = dto;
@@ -32,7 +32,8 @@ export class CreateOrderUseCase {
       );
     }
 
-    const ticketType = await this.ticketTypesRepository.findByIdWithEvent(ticketTypeId);
+    const ticketType =
+      await this.ticketTypesRepository.findByIdWithEvent(ticketTypeId);
 
     if (!ticketType) {
       throw new NotFoundException('Lote de ingressos não encontrado.');
@@ -56,7 +57,7 @@ export class CreateOrderUseCase {
           userId,
           ticketTypeId,
           quantity,
-          attendeeNames: attendees.map(name => name.toUpperCase()),
+          attendeeNames: attendees.map((name) => name.toUpperCase()),
           unitPrice: ticketType.price,
           totalPrice: ticketType.price * quantity,
           status: OrderStatus.PENDING,

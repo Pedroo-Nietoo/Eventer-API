@@ -32,9 +32,10 @@ export class StripeService {
 
   async createCheckoutSession(options: CheckoutSessionOptions) {
     try {
-      const productData: Stripe.Checkout.SessionCreateParams.LineItem.PriceData.ProductData = {
-        name: `${options.eventTitle} - ${options.ticketName}`,
-      };
+      const productData: Stripe.Checkout.SessionCreateParams.LineItem.PriceData.ProductData =
+        {
+          name: `${options.eventTitle} - ${options.ticketName}`,
+        };
 
       if (options.ticketDescription) {
         productData.description = options.ticketDescription;
@@ -60,7 +61,8 @@ export class StripeService {
         submit_type: 'book',
         custom_text: {
           submit: {
-            message: 'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
+            message:
+              'Seus ingressos digitais serão enviados por e-mail imediatamente após a confirmação.',
           },
         },
         success_url: `${this.configService.getOrThrow<string>('FRONTEND_URL')}/events/success?session_id={CHECKOUT_SESSION_ID}`,

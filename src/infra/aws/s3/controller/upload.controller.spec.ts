@@ -37,6 +37,7 @@ describe('UploadController', () => {
       };
       const expectedResult: any = {
         presignedUrl: 'https://s3.amazonaws.com/presigned-url-mock',
+        fields: { key: 'events/mock.jpg', policy: 'xyz' },
         finalUrl: 'https://cloudfront.net/events/mock.jpg'
       };
 

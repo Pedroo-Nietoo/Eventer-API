@@ -1,15 +1,34 @@
-import { IsString, IsNotEmpty, IsIn } from 'class-validator';
+import { IsEnum, IsString, IsNotEmpty, Matches } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export enum AllowedMimeTypes {
+  JPEG = 'image/jpeg',
+  PNG = 'image/png',
+  WEBP = 'image/webp',
+}
+
+export enum AllowedFolders {
+  USERS = 'users',
+  EVENTS = 'events',
+}
 
 export class GenerateUploadUrlDto {
+  @ApiProperty({
+    example: 'banner.jpg',
+    description: 'Nome original do ficheiro',
+  })
   @IsString()
-  @IsNotEmpty({ message: 'O nome do arquivo (fileName) é obrigatório' })
+  @IsNotEmpty()
+  @Matches(/\.(jpg|jpeg|png|webp)$/i, {
+    message: 'Extensão de ficheiro não permitida. Use jpg, png ou webp.',
+  })
   fileName: string;
 
-  @IsString()
-  @IsNotEmpty({ message: 'O contentType é obrigatório' })
+  @ApiProperty({ enum: AllowedMimeTypes, description: 'Tipo MIME do ficheiro' })
+  @IsEnum(AllowedMimeTypes, { message: 'Tipo MIME não suportado.' })
   contentType: string;
 
-  @IsString()
-  @IsIn(['users', 'events'], { message: 'O folder deve ser users ou events' })
-  folder: 'users' | 'events';
+  @ApiProperty({ enum: AllowedFolders })
+  @IsEnum(AllowedFolders)
+  folder: AllowedFolders;
 }

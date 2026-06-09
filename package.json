@@ -28,6 +28,7 @@
   "dependencies": {
     "@aws-sdk/client-cloudwatch-logs": "^3.1016.0",
     "@aws-sdk/client-s3": "^3.1014.0",
+    "@aws-sdk/s3-presigned-post": "^3.1064.0",
     "@aws-sdk/s3-request-presigner": "^3.1014.0",
     "@bull-board/api": "^6.20.6",
     "@bull-board/express": "^6.20.6",
