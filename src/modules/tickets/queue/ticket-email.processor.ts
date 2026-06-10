@@ -58,21 +58,21 @@ export class TicketEmailProcessor extends WorkerHost {
 
       const eventDate = eventStartDate
         ? new Intl.DateTimeFormat('pt-BR', {
-          dateStyle: 'short',
-          timeZone: 'America/Sao_Paulo',
-        }).format(new Date(eventStartDate))
+            dateStyle: 'short',
+            timeZone: 'America/Sao_Paulo',
+          }).format(new Date(eventStartDate))
         : 'Data a definir';
 
       const eventTime = eventStartDate
         ? new Intl.DateTimeFormat('pt-BR', {
-          timeStyle: 'short',
-          timeZone: 'America/Sao_Paulo',
-        }).format(new Date(eventStartDate))
+            timeStyle: 'short',
+            timeZone: 'America/Sao_Paulo',
+          }).format(new Date(eventStartDate))
         : 'Hora a definir';
 
       const eventLocation =
         baseTicket.ticketType.event.locationName &&
-          baseTicket.ticketType.event.address
+        baseTicket.ticketType.event.address
           ? `${baseTicket.ticketType.event.locationName} - ${baseTicket.ticketType.event.address}`
           : 'Local a definir';
 
