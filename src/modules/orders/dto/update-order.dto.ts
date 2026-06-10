@@ -6,6 +6,6 @@ import { CreateOrderDto } from './create-order.dto';
 export class UpdateOrderDto extends PartialType(CreateOrderDto) {
   @ApiProperty({ enum: OrderStatus, required: false })
   @IsOptional()
-  @IsEnum(OrderStatus)
+  @IsEnum(OrderStatus, { message: 'O status fornecido para o pedido é inválido.' })
   status?: OrderStatus;
 }
