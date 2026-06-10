@@ -13,11 +13,11 @@ export class LoginUseCase {
     private readonly sessionService: SessionService,
     private readonly jwtService: JwtService,
     private readonly usersRepository: UsersRepository,
-  ) {}
+  ) { }
 
   async execute(user: AuthenticatedUser) {
     const dbUser = await this.usersRepository.findByIdWithDeleted(user.id);
-    if (dbUser && dbUser.deletedAt) {
+    if (dbUser?.deletedAt) {
       await this.usersRepository.restoreAccount(user.id);
       this.logger.log(
         `Conta reativada com sucesso para o utilizador ${user.id}`,

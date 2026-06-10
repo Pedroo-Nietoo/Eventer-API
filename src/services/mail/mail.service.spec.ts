@@ -6,6 +6,7 @@ import { Resend } from 'resend';
 import * as fs from 'node:fs/promises';
 import * as handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
+import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
 
 jest.mock('resend');
 jest.mock('node:fs/promises');
@@ -22,10 +23,12 @@ describe('MailService', () => {
   };
 
   const mockPdfBuffer = new Uint8Array([1, 2, 3]);
+
   const mockPage = {
     setContent: jest.fn().mockResolvedValue(undefined),
     pdf: jest.fn().mockResolvedValue(mockPdfBuffer),
   };
+
   const mockBrowser = {
     newPage: jest.fn().mockResolvedValue(mockPage),
     close: jest.fn().mockResolvedValue(undefined),
@@ -33,22 +36,34 @@ describe('MailService', () => {
 
   beforeEach(async () => {
     sendMock = jest.fn();
+
     (Resend as jest.Mock).mockImplementation(() => ({
-      emails: { send: sendMock },
+      emails: {
+        send: sendMock,
+      },
     }));
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MailService,
-        { provide: ConfigService, useValue: mockConfigService },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
       ],
     }).compile();
 
     service = module.get<MailService>(MailService);
     configService = module.get<ConfigService>(ConfigService);
 
-    (fs.readFile as jest.Mock).mockResolvedValue('<html><body>{{userName}}</body></html>');
-    (handlebars.compile as jest.Mock).mockReturnValue(() => 'compiled-html');
+    (fs.readFile as jest.Mock).mockResolvedValue(
+      '<html><body>{{userName}}</body></html>',
+    );
+
+    (handlebars.compile as jest.Mock).mockReturnValue(
+      () => 'compiled-html',
+    );
+
     (puppeteer.launch as jest.Mock).mockResolvedValue(mockBrowser);
 
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });
@@ -60,7 +75,7 @@ describe('MailService', () => {
   });
 
   describe('sendTicketsEmail', () => {
-    const emailParams = {
+    const emailParams: SendTicketsEmailDto = {
       to: 'cliente@test.com',
       userName: 'Pedro Nieto',
       eventName: 'Dev Conference',
@@ -79,18 +94,12 @@ describe('MailService', () => {
     };
 
     it('deve processar o PDF em lote e enviar o e-mail com sucesso', async () => {
-      sendMock.mockResolvedValue({ data: { id: 'email-id' }, error: null });
+      sendMock.mockResolvedValue({
+        data: { id: 'email-id' },
+        error: null,
+      });
 
-      const result = await service.sendTicketsEmail(
-        emailParams.to,
-        emailParams.userName,
-        emailParams.eventName,
-        emailParams.eventDate,
-        emailParams.eventTime,
-        emailParams.eventLocation,
-        emailParams.totalPrice,
-        emailParams.tickets,
-      );
+      const result = await service.sendTicketsEmail(emailParams);
 
       expect(result).toBe(true);
       expect(fs.readFile).toHaveBeenCalledTimes(2);
@@ -99,19 +108,12 @@ describe('MailService', () => {
     });
 
     it('deve garantir que o browser seja fechado mesmo se a geração do PDF falhar', async () => {
-      mockPage.setContent.mockRejectedValueOnce(new Error('Page Error'));
+      mockPage.setContent.mockRejectedValueOnce(
+        new Error('Page Error'),
+      );
 
       await expect(
-        service.sendTicketsEmail(
-          emailParams.to,
-          emailParams.userName,
-          emailParams.eventName,
-          emailParams.eventDate,
-          emailParams.eventTime,
-          emailParams.eventLocation,
-          emailParams.totalPrice,
-          emailParams.tickets,
-        )
+        service.sendTicketsEmail(emailParams),
       ).rejects.toThrow(InternalServerErrorException);
 
       expect(mockBrowser.close).toHaveBeenCalled();
@@ -119,36 +121,25 @@ describe('MailService', () => {
     });
 
     it('deve falhar se o provedor de e-mail retornar erro', async () => {
-      sendMock.mockResolvedValue({ data: null, error: { message: 'Resend API Error' } });
+      sendMock.mockResolvedValue({
+        data: null,
+        error: {
+          message: 'Resend API Error',
+        },
+      });
 
       await expect(
-        service.sendTicketsEmail(
-          emailParams.to,
-          emailParams.userName,
-          emailParams.eventName,
-          emailParams.eventDate,
-          emailParams.eventTime,
-          emailParams.eventLocation,
-          emailParams.totalPrice,
-          emailParams.tickets,
-        )
+        service.sendTicketsEmail(emailParams),
       ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('deve lançar erro se a leitura de templates falhar', async () => {
-      (fs.readFile as jest.Mock).mockRejectedValueOnce(new Error('File not found'));
+      (fs.readFile as jest.Mock).mockRejectedValueOnce(
+        new Error('File not found'),
+      );
 
       await expect(
-        service.sendTicketsEmail(
-          emailParams.to,
-          emailParams.userName,
-          emailParams.eventName,
-          emailParams.eventDate,
-          emailParams.eventTime,
-          emailParams.eventLocation,
-          emailParams.totalPrice,
-          emailParams.tickets,
-        )
+        service.sendTicketsEmail(emailParams),
       ).rejects.toThrow(InternalServerErrorException);
     });
   });

@@ -24,13 +24,22 @@ export class GenerateUploadUrlDto {
   })
   fileName: string;
 
-  @ApiProperty({ enum: AllowedMimeTypes, description: 'Tipo MIME do ficheiro' })
+  @ApiProperty({
+    enum: AllowedMimeTypes,
+    description: 'Tipo MIME do ficheiro',
+  })
   @IsNotEmpty({ message: 'O tipo MIME do arquivo é obrigatório.' })
-  @IsEnum(AllowedMimeTypes, { message: 'Tipo MIME não suportado.' })
+  @IsEnum(AllowedMimeTypes, {
+    message: 'Tipo MIME não suportado.',
+  })
   contentType: string;
 
-  @ApiProperty({ enum: AllowedFolders })
+  @ApiProperty({
+    enum: AllowedFolders,
+  })
   @IsNotEmpty({ message: 'A pasta de destino é obrigatória.' })
-  @IsEnum(AllowedFolders, { message: 'Pasta de destino não suportada.' })
+  @IsEnum(AllowedFolders, {
+    message: 'Pasta de destino não suportada.',
+  })
   folder: AllowedFolders;
 }

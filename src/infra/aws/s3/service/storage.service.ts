@@ -8,6 +8,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { v4 as uuidv4 } from 'uuid';
 import * as path from 'node:path';
+import { AllowedFolders } from '@common/dtos/generate-upload-url.dto';
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -21,16 +22,17 @@ export class StorageService {
   constructor(private readonly configService: ConfigService) {
     this.bucketName =
       this.configService.getOrThrow<string>('AWS_S3_BUCKET_NAME');
+
     this.cloudFrontUrl =
       this.configService.getOrThrow<string>('AWS_CLOUDFRONT_URL');
 
     this.s3Client = new S3Client({
       region: this.configService.getOrThrow<string>('AWS_REGION'),
       credentials: {
-        accessKeyId: this.configService.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
-        secretAccessKey: this.configService.getOrThrow<string>(
-          'AWS_SECRET_ACCESS_KEY',
-        ),
+        accessKeyId:
+          this.configService.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
+        secretAccessKey:
+          this.configService.getOrThrow<string>('AWS_SECRET_ACCESS_KEY'),
       },
     });
   }
@@ -38,7 +40,7 @@ export class StorageService {
   async generatePresignedUrl(
     fileName: string,
     contentType: string,
-    folder: 'users' | 'events',
+    folder: AllowedFolders,
   ) {
     try {
       const extension = path.extname(fileName).toLowerCase();
@@ -67,6 +69,7 @@ export class StorageService {
       };
     } catch (error) {
       this.logger.error('Erro ao gerar presigned post na AWS:', error);
+
       throw new InternalServerErrorException(
         'Erro ao gerar URL de upload temporária segura',
       );

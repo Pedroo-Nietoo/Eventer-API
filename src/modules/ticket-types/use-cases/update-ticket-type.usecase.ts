@@ -17,7 +17,7 @@ export class UpdateTicketTypeUseCase {
   constructor(
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) {}
+  ) { }
 
   async execute(
     id: string,
@@ -34,36 +34,9 @@ export class UpdateTicketTypeUseCase {
           .setLock('pessimistic_write')
           .getOne();
 
-        if (!ticketType) {
-          throw new NotFoundException('Tipo de ingresso não encontrado.');
-        }
-
-        if (
-          ticketType.event.organizerId !== userId &&
-          userRole !== UserRole.ADMIN
-        ) {
-          throw new ForbiddenException(
-            'Você não tem permissão para editar este lote.',
-          );
-        }
-
-        if (
-          dto.totalQuantity !== undefined &&
-          dto.totalQuantity !== ticketType.totalQuantity
-        ) {
-          const ticketsSold =
-            ticketType.totalQuantity - ticketType.availableQuantity;
-
-          if (dto.totalQuantity < ticketsSold) {
-            throw new BadRequestException(
-              `A nova quantidade total não pode ser menor do que o número de ingressos já vendidos (${ticketsSold}).`,
-            );
-          }
-
-          const difference = dto.totalQuantity - ticketType.totalQuantity;
-          ticketType.availableQuantity += difference;
-          ticketType.totalQuantity = dto.totalQuantity;
-        }
+        this.validateTicketTypeExists(ticketType);
+        this.validatePermission(ticketType, userId, userRole);
+        this.updateStockIfNecessary(ticketType, dto);
 
         const updateData = { ...dto };
         delete updateData.totalQuantity;
@@ -71,17 +44,76 @@ export class UpdateTicketTypeUseCase {
         Object.assign(ticketType, updateData);
 
         const updatedEntity = await manager.save(ticketType);
+
         return TicketTypeMapper.toResponse(updatedEntity);
       },
     );
 
-    await Promise.all([
-      this.cacheService.del(`ticket-types:id:${id}`),
-      this.cacheService.delByPattern('ticket-types:list:*'),
-      this.cacheService.del(`events:id:${response.event?.id}`),
-      this.cacheService.delByPattern('events:list:*'),
-    ]);
+    await this.invalidateCache(id, response.event?.id);
 
     return response;
+  }
+
+  private validateTicketTypeExists(
+    ticketType: TicketType | null,
+  ): asserts ticketType is TicketType {
+    if (!ticketType) {
+      throw new NotFoundException('Tipo de ingresso não encontrado.');
+    }
+  }
+
+  private validatePermission(
+    ticketType: TicketType,
+    userId: string,
+    userRole: UserRole,
+  ): void {
+    if (
+      ticketType.event.organizerId !== userId &&
+      userRole !== UserRole.ADMIN
+    ) {
+      throw new ForbiddenException(
+        'Você não tem permissão para editar este lote.',
+      );
+    }
+  }
+
+  private updateStockIfNecessary(
+    ticketType: TicketType,
+    dto: UpdateTicketTypeDto,
+  ): void {
+    const newTotalQuantity = dto.totalQuantity;
+
+    if (
+      newTotalQuantity === undefined ||
+      newTotalQuantity === ticketType.totalQuantity
+    ) {
+      return;
+    }
+
+    const ticketsSold =
+      ticketType.totalQuantity - ticketType.availableQuantity;
+
+    if (newTotalQuantity < ticketsSold) {
+      throw new BadRequestException(
+        `A nova quantidade total não pode ser menor do que o número de ingressos já vendidos (${ticketsSold}).`,
+      );
+    }
+
+    const difference = newTotalQuantity - ticketType.totalQuantity;
+
+    ticketType.availableQuantity += difference;
+    ticketType.totalQuantity = newTotalQuantity;
+  }
+
+  private async invalidateCache(
+    ticketTypeId: string,
+    eventId?: string,
+  ): Promise<void> {
+    await Promise.all([
+      this.cacheService.del(`ticket-types:id:${ticketTypeId}`),
+      this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.del(`events:id:${eventId}`),
+      this.cacheService.delByPattern('events:list:*'),
+    ]);
   }
 }

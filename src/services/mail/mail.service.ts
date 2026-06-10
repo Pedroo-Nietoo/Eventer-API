@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import * as handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
 import { TicketMailData } from '@common/interfaces/ticket-mail-data.interface';
+import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
 
 @Injectable()
 export class MailService {
@@ -22,15 +23,19 @@ export class MailService {
   }
 
   async sendTicketsEmail(
-    to: string,
-    userName: string,
-    eventName: string,
-    eventDate: string,
-    eventTime: string,
-    eventLocation: string,
-    totalPrice: string,
-    tickets: TicketMailData[],
+    dto: SendTicketsEmailDto,
   ): Promise<boolean> {
+    const {
+      to,
+      userName,
+      eventName,
+      eventDate,
+      eventTime,
+      eventLocation,
+      totalPrice,
+      tickets,
+    } = dto;
+
     try {
       const ticketTemplatePath = path.join(
         __dirname,
