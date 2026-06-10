@@ -5,6 +5,7 @@ import { TicketsRepository } from '@tickets/repository/ticket.repository';
 import { MailService } from '@services/mail/mail.service';
 import { GenerateQrCodeImageService } from '@services/generate-qrcode-image.service';
 import { SendTicketEmailJob } from '@common/interfaces/send-ticket-email-job.interface';
+import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
 
 @Processor('mail-queue')
 export class TicketEmailProcessor extends WorkerHost {
@@ -57,21 +58,21 @@ export class TicketEmailProcessor extends WorkerHost {
 
       const eventDate = eventStartDate
         ? new Intl.DateTimeFormat('pt-BR', {
-            dateStyle: 'short',
-            timeZone: 'America/Sao_Paulo',
-          }).format(new Date(eventStartDate))
+          dateStyle: 'short',
+          timeZone: 'America/Sao_Paulo',
+        }).format(new Date(eventStartDate))
         : 'Data a definir';
 
       const eventTime = eventStartDate
         ? new Intl.DateTimeFormat('pt-BR', {
-            timeStyle: 'short',
-            timeZone: 'America/Sao_Paulo',
-          }).format(new Date(eventStartDate))
+          timeStyle: 'short',
+          timeZone: 'America/Sao_Paulo',
+        }).format(new Date(eventStartDate))
         : 'Hora a definir';
 
       const eventLocation =
         baseTicket.ticketType.event.locationName &&
-        baseTicket.ticketType.event.address
+          baseTicket.ticketType.event.address
           ? `${baseTicket.ticketType.event.locationName} - ${baseTicket.ticketType.event.address}`
           : 'Local a definir';
 
@@ -81,29 +82,26 @@ export class TicketEmailProcessor extends WorkerHost {
         currency: 'BRL',
       }).format(totalValue);
 
-      await this.mailService.sendTicketsEmail(
-        baseTicket.user.email,
-        baseTicket.user.username,
-        baseTicket.ticketType.event.title,
+      const sendTicketsEmailDto: SendTicketsEmailDto = {
+        to: baseTicket.user.email,
+        userName: baseTicket.user.username,
+        eventName: baseTicket.ticketType.event.title,
         eventDate,
         eventTime,
         eventLocation,
         totalPrice,
-        ticketsData,
-      );
+        tickets: ticketsData,
+      };
 
-      this.logger.log(
-        `E-mail com lote de ${tickets.length} ingresso(s) enviado com sucesso para: ${baseTicket.user.email}`,
-      );
+      await this.mailService.sendTicketsEmail(sendTicketsEmailDto);
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Erro desconhecido ao disparar e-mail';
+          : 'Erro desconhecido ao processar e-mail';
       this.logger.error(
-        `Falha no worker ao disparar e-mail em lote: ${message}`,
+        `Falha ao enviar e-mail com PDF para ${baseTicket.user.email}: ${message}`,
       );
-      throw error;
     }
   }
 }
