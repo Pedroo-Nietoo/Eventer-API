@@ -2,9 +2,9 @@ name: Workflow Sandbox
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
     inputs:
       action:
@@ -39,8 +39,7 @@ jobs:
   test:
     name: Run Tests
     needs: build
-    if: github.event_name != 'workflow_dispatch' || inputs.action == 'Build & Test'
-      || inputs.action == 'Deploy'
+    if: github.event_name != 'workflow_dispatch' || inputs.action == 'Build & Test' || inputs.action == 'Deploy'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,37 +50,28 @@ jobs:
       - run: npm ci
 
       - name: Unit Tests & Coverage
-        run: npm run test:cov
+        # O 'tee' permite exibir os logs na tela E salvar em um arquivo simultaneamente (evita rodar o teste 2x)
+        run: npm run test:cov | tee coverage_output.txt
 
       - name: Add Coverage Summary
         if: always()
         run: |
-          # 1. Gera a lista de arquivos incompletos
-          INCOMPLETE_FILES=$(npm run test:cov | \
-          grep -E "\.ts|\.js" | \
-          grep -v "All files" | \
-          tr -s " " | \
-          sed 's/|//g' | \
-          awk '{ if ($2 < 100 || $3 < 100 || $4 < 100 || $5 < 100) print "| **" $1 "** | " $2 "% | " $3 "% | " $4 "% | " $5 "% |" }')
-
-          # 2. Exibe tabela ou mensagem de sucesso
-          if [ -z "$INCOMPLETE_FILES" ]; then
-            echo "### ✅ Todos os arquivos atingiram 100% de cobertura!" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "### 🚩 Arquivos com Cobertura Incompleta" >> $GITHUB_STEP_SUMMARY
-            echo "| Arquivo | % Stmts | % Branch | % Funcs | % Lines |" >> $GITHUB_STEP_SUMMARY
-            echo "| :--- | :---: | :---: | :---: | :---: |" >> $GITHUB_STEP_SUMMARY
-            echo "$INCOMPLETE_FILES" >> $GITHUB_STEP_SUMMARY
-          fi
-
+          echo "### 📊 Resumo de Cobertura de Testes" >> $GITHUB_STEP_SUMMARY
+          echo "A análise de cobertura consolidada do projeto:" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📊 Resumo Geral" >> $GITHUB_STEP_SUMMARY
 
-          TOTAL_LINE=$(npm run test:cov | grep "All files" | sed 's/|//g' | tr -s " ")
+          TOTAL_LINE=$(cat coverage_output.txt | grep "All files" | sed 's/|//g' | tr -s " " || echo "")
 
-          echo "* **Statements:** $(echo "$TOTAL_LINE" | awk '{print $3}')%" >> $GITHUB_STEP_SUMMARY
-          echo "* **Branches:** $(echo "$TOTAL_LINE" | awk '{print $4}')% (Mínimo: 90%)" >> $GITHUB_STEP_SUMMARY
-          echo "* **Lines:** $(echo "$TOTAL_LINE" | awk '{print $6}')%" >> $GITHUB_STEP_SUMMARY
+          if [ -n "$TOTAL_LINE" ]; then
+            echo "| Métrica | Cobertura |" >> $GITHUB_STEP_SUMMARY
+            echo "| :--- | :---: |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Statements** | $(echo "$TOTAL_LINE" | awk '{print $3}')% |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Branches** | $(echo "$TOTAL_LINE" | awk '{print $4}')% |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Functions** | $(echo "$TOTAL_LINE" | awk '{print $5}')% |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Lines** | $(echo "$TOTAL_LINE" | awk '{print $6}')% |" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "⚠️ Não foi possível extrair as métricas de cobertura." >> $GITHUB_STEP_SUMMARY
+          fi
 
       - name: Upload Coverage Artifact
         if: always()
@@ -90,9 +80,10 @@ jobs:
           name: coverage-report
           path: coverage/
           retention-days: 1
+
   security:
     name: Security & Quality Scans
-    needs: [ build, test ]
+    needs: [build, test]
     if: |
       always() &&
       needs.build.result == 'success' &&
@@ -117,22 +108,39 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
-            -Dsonar.projectKey=${{ github.repository_owner }}_${{
-            github.event.repository.name }} -Dsonar.organization=pedroo-nietoo
-            -Dsonar.sources=src -Dsonar.tests=src
+            -Dsonar.projectKey=${{ github.repository_owner }}_${{ github.event.repository.name }} 
+            -Dsonar.organization=pedroo-nietoo
+            -Dsonar.sources=src 
+            -Dsonar.tests=src
             -Dsonar.test.inclusions=src/**/*.spec.ts
             -Dsonar.exclusions=src/**/*.spec.ts,src/infra/database/migrations/**,src/**/*.swagger.ts,src/**/seed.ts
             -Dsonar.coverage.exclusions=src/**/*.module.ts,src/**/*.config.ts,src/**/*.dto.ts,src/**/*.entity.ts,src/**/*.enum.ts,src/**/*.decorator.ts,src/**/*.mock.ts,src/**/main.ts
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+
       - name: SonarQube Quality Gate Check
         id: sonarqube-quality-gate-check
         uses: sonarsource/sonarqube-quality-gate-action@master
         timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: SonarQube Summary (Success)
+        if: success()
+        run: |
+          echo "### ✅ SonarCloud Scan Aprovado!" >> $GITHUB_STEP_SUMMARY
+          echo "O código passou no Quality Gate. Nenhuma vulnerabilidade ou code smell impeditivo foi encontrado." >> $GITHUB_STEP_SUMMARY
+          echo "**🔗 [Acessar Relatório Completo do SonarCloud](https://sonarcloud.io/dashboard?id=${{ github.repository_owner }}_${{ github.event.repository.name }})**" >> $GITHUB_STEP_SUMMARY
+
+      - name: SonarQube Summary (Failure)
+        if: failure()
+        run: |
+          echo "### ❌ SonarCloud Scan Reprovado!" >> $GITHUB_STEP_SUMMARY
+          echo "O Quality Gate barrou a esteira. Verifique o relatório para corrigir os problemas apontados." >> $GITHUB_STEP_SUMMARY
+          echo "**🔗 [Acessar Relatório Completo do SonarCloud](https://sonarcloud.io/dashboard?id=${{ github.repository_owner }}_${{ github.event.repository.name }})**" >> $GITHUB_STEP_SUMMARY
+
   deploy:
     name: Deploy application
-    needs: [ build, test, security ]
+    needs: [build, test, security]
     if: |
       always() &&
       needs.build.result == 'success' &&
