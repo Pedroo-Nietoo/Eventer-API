@@ -143,4 +143,52 @@ describe('MailService', () => {
       ).rejects.toThrow(InternalServerErrorException);
     });
   });
+
+  describe('sendDeletionWarningEmail', () => {
+    const to = 'usuario@test.com';
+    const userName = 'João Teste';
+
+    it('deve enviar e-mail de aviso com sucesso usando o template em arquivo', async () => {
+      (fs.readFile as jest.Mock).mockResolvedValueOnce('<html>{{userName}}</html>');
+      sendMock.mockResolvedValueOnce({ data: { id: 'email-123' }, error: null });
+
+      const result = await service.sendDeletionWarningEmail(to, userName);
+
+      expect(result).toBe(true);
+      expect(fs.readFile).toHaveBeenCalled();
+      expect(sendMock).toHaveBeenCalled();
+    });
+
+    it('deve utilizar o template hardcoded (fallback) se a leitura do arquivo falhar', async () => {
+      (fs.readFile as jest.Mock).mockRejectedValueOnce(new Error('File not found'));
+      sendMock.mockResolvedValueOnce({ data: { id: 'email-123' }, error: null });
+
+      const result = await service.sendDeletionWarningEmail(to, userName);
+
+      expect(result).toBe(true);
+      expect(sendMock).toHaveBeenCalled();
+    });
+
+    it('deve retornar false e logar o erro se a API do Resend retornar um erro', async () => {
+      (fs.readFile as jest.Mock).mockResolvedValueOnce('<html>{{userName}}</html>');
+      sendMock.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'Limite excedido na API' },
+      });
+
+      const result = await service.sendDeletionWarningEmail(to, userName);
+
+      expect(result).toBe(false);
+      expect(sendMock).toHaveBeenCalled();
+    });
+
+    it('deve retornar false se ocorrer uma exceção inesperada durante o processo', async () => {
+      (fs.readFile as jest.Mock).mockResolvedValueOnce('<html>{{userName}}</html>');
+      sendMock.mockRejectedValueOnce(new Error('Erro de conexão grave'));
+
+      const result = await service.sendDeletionWarningEmail(to, userName);
+
+      expect(result).toBe(false);
+    });
+  });
 });

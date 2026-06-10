@@ -115,5 +115,75 @@ describe('UpdateTicketUseCase', () => {
       mockQueryRunner.manager.findOne.mockRejectedValueOnce(new Error('Fatal'));
       await expect(useCase.execute(ticketId, {}, userId, UserRole.USER)).rejects.toThrow(InternalServerErrorException);
     });
+
+    it('deve cancelar um ingresso e incrementar o estoque', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(ticket)
+        .mockResolvedValueOnce({ ...ticket, status: TicketStatus.CANCELLED });
+
+      await useCase.execute(ticketId, { status: TicketStatus.CANCELLED }, userId, UserRole.USER);
+
+      expect(mockTicketTypesRepo.incrementStock).toHaveBeenCalledWith(
+        'type-1',
+        1,
+        mockQueryRunner.manager,
+      );
+      expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+    });
+
+    it('deve alterar o tipo de ingresso com sucesso', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+      const newTicketType = { id: 'type-2', price: 100, event: { id: 'event-1' } };
+
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(ticket)
+        .mockResolvedValueOnce(newTicketType)
+        .mockResolvedValueOnce({ ...ticket, ticketType: newTicketType });
+
+      await useCase.execute(ticketId, { ticketTypeId: 'type-2' }, userId, UserRole.USER);
+
+      expect(mockTicketTypesRepo.incrementStock).toHaveBeenCalledWith('type-1', 1, mockQueryRunner.manager);
+      expect(mockTicketTypesRepo.decrementStock).toHaveBeenCalledWith('type-2', 1, mockQueryRunner.manager);
+      expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+    });
+
+    it('deve lançar NotFoundException se o novo tipo de ingresso não existir', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(ticket)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        useCase.execute(ticketId, { ticketTypeId: 'type-inválido' }, userId, UserRole.USER),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('deve lançar BadRequestException se tentar transferir para outro evento', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+      const newTicketType = { id: 'type-2', event: { id: 'outro-evento' } };
+
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(ticket)
+        .mockResolvedValueOnce(newTicketType);
+
+      await expect(
+        useCase.execute(ticketId, { ticketTypeId: 'type-2' }, userId, UserRole.USER),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve lançar NotFoundException se ingresso sumir do banco após atualização', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(ticket)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        useCase.execute(ticketId, { status: TicketStatus.USED }, userId, UserRole.USER),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });
