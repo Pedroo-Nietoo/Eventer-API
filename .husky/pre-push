@@ -1,0 +1,2 @@
+echo "Executando pre-push..."
+npm run lint

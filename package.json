@@ -23,7 +23,8 @@
     "migration:generate": "npm run typeorm -- migration:generate -d src/infra/database/data-source.config.ts src/infra/database/migrations/$npm_config_name",
     "migration:run": "npm run typeorm -- migration:run -d src/infra/database/data-source.config.ts",
     "migration:revert": "npm run typeorm -- migration:revert -d src/infra/database/data-source.config.ts",
-    "seed": "ts-node -r tsconfig-paths/register src/infra/database/seed.ts"
+    "seed": "ts-node -r tsconfig-paths/register src/infra/database/seed.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "@aws-sdk/client-cloudwatch-logs": "^3.1016.0",
@@ -93,6 +94,7 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^16.0.0",
+    "husky": "^9.1.7",
     "jest": "^30.0.0",
     "prettier": "^3.4.2",
     "source-map-support": "^0.5.21",
