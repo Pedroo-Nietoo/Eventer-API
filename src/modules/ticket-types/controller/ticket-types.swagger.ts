@@ -3,6 +3,7 @@ import {
   ApiOperation,
   ApiCreatedResponse,
   ApiOkResponse,
+  ApiNoContentResponse,
   ApiTags,
   ApiBearerAuth,
   ApiBadRequestResponse,
@@ -138,7 +139,7 @@ export const SwaggerTicketTypeController = {
         description:
           'Marca um tipo de ingresso como removido. Bloqueia a exclusão se houver ingressos vendidos no lote.',
       }),
-      ApiOkResponse({ description: 'Lote removido com sucesso.' }),
+      ApiNoContentResponse({ description: 'Lote removido com sucesso.' }), // Corrigido aqui
       ApiBadRequestResponse({
         description: 'Não é possível excluir um lote que já possui vendas.',
       }),

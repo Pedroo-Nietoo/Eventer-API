@@ -17,7 +17,7 @@ export const SwaggerUploadController = {
       ApiOperation({
         summary: 'Gera uma Presigned URL (POST) para upload',
         description:
-          'Gera uma URL e os campos (fields) necessários do AWS S3 para permitir um POST seguro pelo front-end, travado a 5MB. Retorna também a URL final via CloudFront.',
+          'Gera uma URL e os campos (fields) necessários do AWS S3 para permitir um POST direto e seguro pelo front-end. Após o upload no S3 com sucesso, o front-end deve utilizar o valor de `finalUrl` como a propriedade da imagem (ex: coverImageUrl) ao criar a entidade.',
       }),
       ApiCreatedResponse({
         description: 'URLs geradas com sucesso.',
@@ -36,7 +36,7 @@ export const SwaggerUploadController = {
             },
             finalUrl: {
               type: 'string',
-              description: 'URL pública final do ficheiro via CloudFront.',
+              description: 'URL pública final do ficheiro via CloudFront (Envie isto para o backend criar o evento/perfil).',
               example: 'https://cdn.eventerapi.com/events/1234abcd.jpeg',
             },
           },
