@@ -1,32 +1,28 @@
-import {
- IsArray,
- IsEmail,
- IsString,
-} from 'class-validator';
+import { IsArray, IsEmail, IsString } from 'class-validator';
 import { TicketMailData } from '@common/interfaces/ticket-mail-data.interface';
 
 export class SendTicketsEmailDto {
- @IsEmail()
- to!: string;
+  @IsEmail()
+  to!: string;
 
- @IsString()
- userName!: string;
+  @IsString()
+  userName!: string;
 
- @IsString()
- eventName!: string;
+  @IsString()
+  eventName!: string;
 
- @IsString()
- eventDate!: string;
+  @IsString()
+  eventDate!: string;
 
- @IsString()
- eventTime!: string;
+  @IsString()
+  eventTime!: string;
 
- @IsString()
- eventLocation!: string;
+  @IsString()
+  eventLocation!: string;
 
- @IsString()
- totalPrice!: string;
+  @IsString()
+  totalPrice!: string;
 
- @IsArray()
- tickets!: TicketMailData[];
+  @IsArray()
+  tickets!: TicketMailData[];
 }

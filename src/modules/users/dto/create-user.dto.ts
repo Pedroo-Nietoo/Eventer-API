@@ -16,8 +16,12 @@ export class CreateUserDto {
   @ApiProperty({ example: 'johndoe', description: 'Nome único de usuário' })
   @IsNotEmpty({ message: 'O nome de usuário é obrigatório.' })
   @IsString({ message: 'O nome de usuário deve ser um texto válido.' })
-  @MinLength(3, { message: 'O nome de usuário deve ter no mínimo 3 caracteres.' })
-  @MaxLength(100, { message: 'O nome de usuário deve ter no máximo 100 caracteres.' })
+  @MinLength(3, {
+    message: 'O nome de usuário deve ter no mínimo 3 caracteres.',
+  })
+  @MaxLength(100, {
+    message: 'O nome de usuário deve ter no máximo 100 caracteres.',
+  })
   username: string;
 
   @ApiProperty({

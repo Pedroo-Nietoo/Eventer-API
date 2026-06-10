@@ -28,9 +28,19 @@ export class CreateOrderDto {
     example: ['Pedro Nieto', 'João Silva'],
   })
   @IsNotEmpty({ message: 'A lista de participantes é obrigatória.' })
-  @IsArray({ message: 'Os participantes devem ser enviados em formato de lista (array).' })
-  @ArrayMinSize(1, { message: 'É necessário informar pelo menos 1 participante.' })
-  @IsString({ each: true, message: 'O nome de cada participante deve ser um texto válido.' })
-  @IsNotEmpty({ each: true, message: 'O nome do participante não pode estar vazio.' })
+  @IsArray({
+    message: 'Os participantes devem ser enviados em formato de lista (array).',
+  })
+  @ArrayMinSize(1, {
+    message: 'É necessário informar pelo menos 1 participante.',
+  })
+  @IsString({
+    each: true,
+    message: 'O nome de cada participante deve ser um texto válido.',
+  })
+  @IsNotEmpty({
+    each: true,
+    message: 'O nome do participante não pode estar vazio.',
+  })
   attendees: string[];
 }

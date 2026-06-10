@@ -36,7 +36,8 @@ export const SwaggerUploadController = {
             },
             finalUrl: {
               type: 'string',
-              description: 'URL pública final do ficheiro via CloudFront (Envie isto para o backend criar o evento/perfil).',
+              description:
+                'URL pública final do ficheiro via CloudFront (Envie isto para o backend criar o evento/perfil).',
               example: 'https://cdn.eventerapi.com/events/1234abcd.jpeg',
             },
           },

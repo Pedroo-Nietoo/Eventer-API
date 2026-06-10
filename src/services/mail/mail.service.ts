@@ -9,7 +9,6 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as handlebars from 'handlebars';
 import puppeteer from 'puppeteer';
-import { TicketMailData } from '@common/interfaces/ticket-mail-data.interface';
 import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
 
 @Injectable()
@@ -22,9 +21,7 @@ export class MailService {
     this.resend = new Resend(apiKey);
   }
 
-  async sendTicketsEmail(
-    dto: SendTicketsEmailDto,
-  ): Promise<boolean> {
+  async sendTicketsEmail(dto: SendTicketsEmailDto): Promise<boolean> {
     const {
       to,
       userName,

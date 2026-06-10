@@ -24,7 +24,10 @@ export class CreateTicketTypeDto {
   @IsNotEmpty({ message: 'O preço do lote é obrigatório.' })
   @IsNumber(
     { maxDecimalPlaces: 2 },
-    { message: 'O preço deve ser um número válido com, no máximo, duas casas decimais.' }
+    {
+      message:
+        'O preço deve ser um número válido com, no máximo, duas casas decimais.',
+    },
   )
   @Min(0, { message: 'O preço não pode ser um valor negativo.' })
   price: number;

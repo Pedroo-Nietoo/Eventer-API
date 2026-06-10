@@ -17,7 +17,7 @@ export class UpdateTicketTypeUseCase {
   constructor(
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     id: string,
@@ -90,8 +90,7 @@ export class UpdateTicketTypeUseCase {
       return;
     }
 
-    const ticketsSold =
-      ticketType.totalQuantity - ticketType.availableQuantity;
+    const ticketsSold = ticketType.totalQuantity - ticketType.availableQuantity;
 
     if (newTotalQuantity < ticketsSold) {
       throw new BadRequestException(

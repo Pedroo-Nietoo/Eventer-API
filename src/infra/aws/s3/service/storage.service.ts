@@ -29,10 +29,10 @@ export class StorageService {
     this.s3Client = new S3Client({
       region: this.configService.getOrThrow<string>('AWS_REGION'),
       credentials: {
-        accessKeyId:
-          this.configService.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
-        secretAccessKey:
-          this.configService.getOrThrow<string>('AWS_SECRET_ACCESS_KEY'),
+        accessKeyId: this.configService.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
+        secretAccessKey: this.configService.getOrThrow<string>(
+          'AWS_SECRET_ACCESS_KEY',
+        ),
       },
     });
   }
