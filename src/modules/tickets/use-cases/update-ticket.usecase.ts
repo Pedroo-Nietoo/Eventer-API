@@ -24,7 +24,7 @@ export class UpdateTicketUseCase {
     private readonly dataSource: DataSource,
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly cacheService: CacheService,
-  ) { }
+  ) {}
 
   async execute(
     id: string,
@@ -48,7 +48,12 @@ export class UpdateTicketUseCase {
       this.ensureHasPermission(ticket, userId, role);
 
       await this.processStatusStockChanges(ticket, dto, queryRunner.manager);
-      await this.processTicketTypeChanges(ticket, dto, queryRunner.manager, ticketTypesToInvalidate);
+      await this.processTicketTypeChanges(
+        ticket,
+        dto,
+        queryRunner.manager,
+        ticketTypesToInvalidate,
+      );
 
       if (dto.status) {
         ticket.status = dto.status;
@@ -56,7 +61,10 @@ export class UpdateTicketUseCase {
 
       await queryRunner.manager.save(ticket);
 
-      const updatedTicket = await this.getUpdatedTicketOrThrow(queryRunner.manager, id);
+      const updatedTicket = await this.getUpdatedTicketOrThrow(
+        queryRunner.manager,
+        id,
+      );
 
       await queryRunner.commitTransaction();
 
@@ -71,7 +79,10 @@ export class UpdateTicketUseCase {
     }
   }
 
-  private async getTicketOrThrow(manager: EntityManager, id: string): Promise<Ticket> {
+  private async getTicketOrThrow(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Ticket> {
     const ticket = await manager.findOne(Ticket, {
       where: { id },
       relations: ['ticketType', 'ticketType.event', 'user'],
@@ -84,12 +95,18 @@ export class UpdateTicketUseCase {
     return ticket;
   }
 
-  private ensureHasPermission(ticket: Ticket, userId: string, role: UserRole): void {
+  private ensureHasPermission(
+    ticket: Ticket,
+    userId: string,
+    role: UserRole,
+  ): void {
     const isOwner = ticket.user?.id === userId;
     const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
 
     if (role !== UserRole.ADMIN && !isOwner && !isOrganizer) {
-      throw new ForbiddenException('Você não tem permissão para alterar este ingresso.');
+      throw new ForbiddenException(
+        'Você não tem permissão para alterar este ingresso.',
+      );
     }
   }
 
@@ -101,9 +118,20 @@ export class UpdateTicketUseCase {
     if (!dto.status || dto.status === ticket.status) return;
 
     if (dto.status === TicketStatus.CANCELLED) {
-      await this.ticketTypesRepository.incrementStock(ticket.ticketType.id, 1, manager);
-    } else if (ticket.status === TicketStatus.CANCELLED && dto.status === TicketStatus.VALID) {
-      await this.ticketTypesRepository.decrementStock(ticket.ticketType.id, 1, manager);
+      await this.ticketTypesRepository.incrementStock(
+        ticket.ticketType.id,
+        1,
+        manager,
+      );
+    } else if (
+      ticket.status === TicketStatus.CANCELLED &&
+      dto.status === TicketStatus.VALID
+    ) {
+      await this.ticketTypesRepository.decrementStock(
+        ticket.ticketType.id,
+        1,
+        manager,
+      );
     }
   }
 
@@ -116,7 +144,11 @@ export class UpdateTicketUseCase {
     if (!dto.ticketTypeId || dto.ticketTypeId === ticket.ticketType.id) return;
 
     if (ticket.status !== TicketStatus.CANCELLED) {
-      await this.ticketTypesRepository.incrementStock(ticket.ticketType.id, 1, manager);
+      await this.ticketTypesRepository.incrementStock(
+        ticket.ticketType.id,
+        1,
+        manager,
+      );
     }
 
     const newTicketType = await manager.findOne(TicketType, {
@@ -125,25 +157,36 @@ export class UpdateTicketUseCase {
     });
 
     if (!newTicketType) {
-      throw new NotFoundException('O novo tipo de ingresso informado não existe.');
+      throw new NotFoundException(
+        'O novo tipo de ingresso informado não existe.',
+      );
     }
 
     if (newTicketType.event.id !== ticket.ticketType.event.id) {
-      throw new BadRequestException('Não é possível transferir um ingresso para um evento diferente.');
+      throw new BadRequestException(
+        'Não é possível transferir um ingresso para um evento diferente.',
+      );
     }
 
     ticketTypesToInvalidate.add(newTicketType.id);
 
     const targetStatus = dto.status || ticket.status;
     if (targetStatus !== TicketStatus.CANCELLED) {
-      await this.ticketTypesRepository.decrementStock(dto.ticketTypeId, 1, manager);
+      await this.ticketTypesRepository.decrementStock(
+        dto.ticketTypeId,
+        1,
+        manager,
+      );
     }
 
     ticket.ticketType = { id: dto.ticketTypeId } as TicketType;
     ticket.purchasePrice = newTicketType.price;
   }
 
-  private async getUpdatedTicketOrThrow(manager: EntityManager, id: string): Promise<Ticket> {
+  private async getUpdatedTicketOrThrow(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Ticket> {
     const ticket = await manager.findOne(Ticket, {
       where: { id },
       relations: { user: true, ticketType: { event: true } },
@@ -156,9 +199,12 @@ export class UpdateTicketUseCase {
     return ticket;
   }
 
-  private async invalidateCaches(ticketTypesToInvalidate: Set<string>, eventId?: string): Promise<void> {
-    const invalidationPromises = Array.from(ticketTypesToInvalidate).map((ttId) =>
-      this.cacheService.del(`ticket-types:id:${ttId}`),
+  private async invalidateCaches(
+    ticketTypesToInvalidate: Set<string>,
+    eventId?: string,
+  ): Promise<void> {
+    const invalidationPromises = Array.from(ticketTypesToInvalidate).map(
+      (ttId) => this.cacheService.del(`ticket-types:id:${ttId}`),
     );
 
     invalidationPromises.push(
@@ -182,10 +228,13 @@ export class UpdateTicketUseCase {
       throw error;
     }
 
-    const message = error instanceof Error ? error.message : 'Erro desconhecido';
+    const message =
+      error instanceof Error ? error.message : 'Erro desconhecido';
     const stack = error instanceof Error ? error.stack : 'Sem stack trace';
 
     this.logger.error(`Erro ao atualizar o ingresso ${id}: ${message}`, stack);
-    throw new InternalServerErrorException('Falha ao atualizar os dados do ingresso.');
+    throw new InternalServerErrorException(
+      'Falha ao atualizar os dados do ingresso.',
+    );
   }
 }
