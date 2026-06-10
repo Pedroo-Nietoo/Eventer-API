@@ -50,7 +50,7 @@ export class OrdersController {
     private readonly updateOrderUseCase: UpdateOrderUseCase,
     private readonly deleteOrderUseCase: DeleteOrderUseCase,
     @InjectQueue('orders-queue') private readonly ordersQueue: Queue,
-  ) { }
+  ) {}
 
   @Doc.Create()
   @Post()
@@ -87,7 +87,9 @@ export class OrdersController {
       const orderId = session.metadata?.orderId;
 
       if (orderId) {
-        this.logger.log(`Encaminhando pedido ${orderId} para a fila de processamento.`);
+        this.logger.log(
+          `Encaminhando pedido ${orderId} para a fila de processamento.`,
+        );
         await this.ordersQueue.add(
           'complete-order-job',
           { orderId },
@@ -104,7 +106,9 @@ export class OrdersController {
       const orderId = session.metadata?.orderId;
 
       if (orderId) {
-        this.logger.log(`Stripe informou expiração da sessão. Encaminhando pedido ${orderId} para cancelamento.`);
+        this.logger.log(
+          `Stripe informou expiração da sessão. Encaminhando pedido ${orderId} para cancelamento.`,
+        );
         await this.ordersQueue.add(
           'expire-order-job',
           { orderId },

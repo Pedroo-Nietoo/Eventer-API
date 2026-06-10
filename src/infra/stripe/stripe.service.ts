@@ -36,9 +36,9 @@ export class StripeService {
   async createCheckoutSession(options: CheckoutSessionOptions) {
     try {
       const productData: Stripe.Checkout.SessionCreateParams.LineItem.PriceData.ProductData =
-      {
-        name: `${options.eventTitle} - Lote: ${options.ticketName}`,
-      };
+        {
+          name: `${options.eventTitle} - Lote: ${options.ticketName}`,
+        };
 
       const descriptionParts: string[] = [];
       if (options.ticketDescription) {

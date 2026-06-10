@@ -13,7 +13,7 @@ export class OrderExpirationService {
     private readonly dataSource: DataSource,
     private readonly ticketTypesRepository: TicketTypesRepository,
     private readonly stripeService: StripeService,
-  ) { }
+  ) {}
 
   async execute(): Promise<void> {
     const limit = new Date();
@@ -44,11 +44,20 @@ export class OrderExpirationService {
 
             if (order.stripeSessionId) {
               try {
-                await this.stripeService.expireCheckoutSession(order.stripeSessionId);
-                this.logger.log(`Sessão Stripe ${order.stripeSessionId} cancelada com sucesso.`);
-              } catch (stripeError: any) {
+                await this.stripeService.expireCheckoutSession(
+                  order.stripeSessionId,
+                );
+                this.logger.log(
+                  `Sessão Stripe ${order.stripeSessionId} cancelada com sucesso.`,
+                );
+              } catch (stripeError: unknown) {
+                const errorMessage =
+                  stripeError instanceof Error
+                    ? stripeError.message
+                    : 'Erro desconhecido no Stripe';
+
                 this.logger.warn(
-                  `Não foi possível cancelar sessão no Stripe para o pedido ${order.id}. Motivo: ${stripeError.message}`,
+                  `Não foi possível cancelar sessão no Stripe para o pedido ${order.id}. Motivo: ${errorMessage}`,
                 );
               }
             }

@@ -65,7 +65,8 @@ export const SwaggerOrderController = {
           'Endpoint público para receber eventos do Stripe (ex: checkout.session.completed e checkout.session.expired).',
       }),
       ApiCreatedResponse({
-        description: 'Evento processado e encaminhado para a respectiva fila com sucesso.',
+        description:
+          'Evento processado e encaminhado para a respectiva fila com sucesso.',
       }),
       ApiBadRequestResponse({
         description: 'Assinatura inválida ou ausente.',
