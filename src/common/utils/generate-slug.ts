@@ -1,7 +1,16 @@
 export default function generateSlug(title: string): string {
-  return title
+  let slug = title
     .toLowerCase()
     .trim()
-    .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-+|-+$/g, '');
+    .replaceAll(/[^a-z0-9]+/g, '-');
+
+  if (slug.startsWith('-')) {
+    slug = slug.slice(1);
+  }
+
+  if (slug.endsWith('-')) {
+    slug = slug.slice(0, -1);
+  }
+
+  return slug;
 }
