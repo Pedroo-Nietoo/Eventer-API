@@ -1,0 +1,37 @@
+@startuml InfrastructureDeployment
+title Arquitetura de Infraestrutura e Implantação
+
+actor "Cliente (Web / Mobile)" as Client
+
+cloud "Serviços Externos" {
+  [Stripe API (Pagamentos)] as Stripe
+  [Resend API (E-mails)] as Resend
+}
+
+cloud "AWS" {
+  [Amazon S3] as S3
+  [CloudFront (CDN)] as CDN
+}
+
+node "Ambiente Cloud / VPS" {
+  node "Docker Containers" {
+    component "Eventer API (NestJS)" as API
+    component "Puppeteer / Chromium" as Puppeteer
+    database "PostgreSQL + PostGIS" as DB
+    queue "Redis (Cache & BullMQ)" as Redis
+  }
+}
+
+Client --> CDN : "Carrega Imagens"
+Client --> API : "Chamadas REST (HTTPS)"
+
+API --> DB : "TypeORM"
+API --> Redis : "Filas Assíncronas"
+API --> Puppeteer : "Renderiza HTML para PDF"
+API --> S3 : "Upload de Mídia"
+API --> Stripe : "Cria Sessão"
+API --> Resend : "Dispara E-mail com Ingresso"
+
+Stripe --> API : "Webhooks"
+
+@enduml

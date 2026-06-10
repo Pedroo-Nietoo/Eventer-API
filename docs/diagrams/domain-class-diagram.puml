@@ -1,0 +1,78 @@
+@startuml DomainClassDiagram
+title Diagrama de Classes - Domínio da Eventer API
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+enum UserRole {
+  ADMIN
+  USER
+  EVENT_CREATOR
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  EXPIRED
+}
+
+class User {
+  + id: String
+  + username: String
+  + email: String
+  + role: UserRole
+}
+
+class Event {
+  + id: String
+  + title: String
+  + isAgeRestricted: Boolean
+  + requiresDocument: Boolean
+  + eventStartDate: Date
+  + eventEndDate: Date
+  + locationName: String
+  + address: String
+  + location: Point
+}
+
+class TicketType {
+  + id: String
+  + name: String
+  + price: Number
+  + totalQuantity: Number
+  + availableQuantity: Number
+}
+
+class Ticket {
+  + id: String
+  + qrCode: String
+  + status: TicketStatus
+  + attendeeName: String
+  + purchasePrice: Number
+}
+
+class Order {
+  + id: String
+  + stripeSessionId: String
+  + status: OrderStatus
+  + quantity: Number
+  + attendeeNames: String[]
+  + totalPrice: Number
+}
+
+User "1" --> "*" Event : organiza
+Event "1" --> "*" TicketType : contém
+TicketType "1" --> "*" Ticket : gera
+User "1" --> "*" Ticket : possui
+User "1" --> "*" Order : realiza
+TicketType "1" --> "*" Order : compra de
+
+@enduml

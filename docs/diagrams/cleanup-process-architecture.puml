@@ -1,0 +1,28 @@
+@startuml CleanupProcessArchitecture
+title Arquitetura do Processo de Limpeza de Pedidos (Cleanup)
+
+skinparam componentStyle rectangle
+
+package "Agendador (Nest Schedule)" #e8f4f8 {
+  [OrderExpirationCron] as Cron
+}
+
+package "Regras de Limpeza" #eafaf1 {
+  [OrderExpirationService] as Service
+}
+
+package "Acesso a Dados (TypeORM)" #fef9e7 {
+  [OrdersRepository] as OrderRepo
+  [TicketTypesRepository] as TicketRepo
+}
+
+package "Gateway Externo" #fdf2e9 {
+  [StripeService] as Stripe
+}
+
+Cron --> Service : "Dispara a cada 5m"
+Service --> OrderRepo : "1. Busca pedidos PENDING > 15m\n2. Atualiza para EXPIRED"
+Service --> TicketRepo : "3. Devolve ingressos (incrementStock)"
+Service --> Stripe : "4. Cancela sessão ativa"
+
+@enduml

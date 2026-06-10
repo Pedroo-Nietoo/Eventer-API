@@ -1,0 +1,40 @@
+@startuml CheckoutEmissionSequence
+title Fluxo de Checkout e Emissão de Ingressos em Lote
+
+actor Usuário as User
+participant "Frontend" as Front
+participant "OrdersController" as Controller
+participant "CreateOrderUseCase" as CreateOrder
+queue "BullMQ (Redis)" as Redis
+participant "CompleteOrderUseCase" as CompleteOrder
+participant "CreateTicketUseCase" as CreateTicket
+participant "MailService" as Mail
+participant "Stripe API" as Stripe
+
+User -> Front: Clicar em "Comprar"
+Front -> Controller: POST /orders
+Controller -> CreateOrder: execute()
+CreateOrder -> CreateOrder: DB Transaction (Reserva Estoque)
+CreateOrder -> Stripe: createCheckoutSession()
+CreateOrder --> Front: Retorna URL
+Front -> Stripe: Redireciona para Pagamento
+
+Stripe -> Controller: POST webhook (completed)
+Controller -> Redis: add('complete-order-job')
+Controller --> Stripe: HTTP 200 OK
+
+Redis -> CompleteOrder: Processa Job
+CompleteOrder -> CompleteOrder: DB Transaction (Status PAID)
+CompleteOrder -> CreateTicket: execute(batch)
+
+loop Para cada ingresso na quantidade
+    CreateTicket -> CreateTicket: Gera Token
+    CreateTicket -> CreateTicket: Cria Entidade Ticket
+end
+
+CreateTicket -> Redis: add('send-ticket-email-job')
+
+Redis -> Mail: Processa envio
+Mail -> Mail: Puppeteer gera PDF
+Mail -> Mail: Resend envia E-mail
+@enduml

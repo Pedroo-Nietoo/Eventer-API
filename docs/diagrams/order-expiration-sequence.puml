@@ -1,0 +1,30 @@
+@startuml OrderExpirationSequence
+title Fluxo de Limpeza e Expiração (CronJob)
+
+participant "Cron" as Cron
+participant "OrderExpirationService" as Service
+database "PostgreSQL" as DB
+participant "Stripe API" as Stripe
+
+Cron -> Service: Dispara a cada 5m
+activate Service
+
+Service -> DB: Busca pedidos PENDING criados há > 15m
+DB --> Service: Lista de Pedidos
+
+loop Para cada pedido expirado
+    Service -> DB: Atualiza para EXPIRED (Transaction)
+    
+    alt Atualização com sucesso
+        Service -> DB: Incrementa available_quantity (Devolve)
+        
+        opt Se existir stripeSessionId
+            Service -> Stripe: expireCheckoutSession()
+        end
+    else
+        Service -> Service: Ignora (Evita corrida de concorrência)
+    end
+end
+
+deactivate Service
+@enduml

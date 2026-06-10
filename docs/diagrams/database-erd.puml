@@ -1,0 +1,60 @@
+@startuml DatabaseERD
+hide circle
+skinparam linetype ortho
+
+entity User {
+  id: uuid
+  username: varchar
+  email: varchar
+  role: enum
+}
+
+entity Event {
+  id: uuid
+  organizer_id: uuid
+  title: varchar
+  event_start_date: timestamp
+  event_end_date: timestamp
+  location_name: varchar
+  address: text
+  location: point
+}
+
+entity TicketType {
+  id: uuid
+  event_id: uuid
+  name: varchar
+  price: decimal
+  total_quantity: int
+  available_quantity: int
+}
+
+entity Ticket {
+  id: uuid
+  user_id: uuid
+  ticket_type_id: uuid
+  qr_code: varchar
+  status: enum
+  attendee_name: varchar
+  purchase_price: decimal
+}
+
+entity Order {
+  id: uuid
+  user_id: uuid
+  ticket_type_id: uuid
+  stripe_session_id: varchar
+  status: enum
+  quantity: int
+  attendee_names: text[]
+  total_price: decimal
+}
+
+User ||--o{ Event : "organiza"
+Event ||--o{ TicketType : "define lotes"
+TicketType ||--o{ Ticket : "origina"
+User ||--o{ Ticket : "possui"
+User ||--o{ Order : "realiza"
+TicketType ||--o{ Order : "referente a"
+
+@enduml

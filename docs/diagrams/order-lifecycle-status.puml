@@ -1,0 +1,19 @@
+@startuml OrderLifecycleStates
+title Ciclo de Vida do Pedido (Order Status)
+
+[*] --> PENDING : Criado via Checkout
+
+PENDING --> PAID : Sucesso (Webhook)
+PENDING --> FAILED : Erro na Integração
+PENDING --> EXPIRED : Abandono (Cron/Webhook)
+
+PAID --> REFUNDED : Estorno Manual/Chargeback
+
+FAILED --> [*]
+EXPIRED --> [*]
+REFUNDED --> [*]
+
+note right of PENDING : Estoque fica temporariamente\nreduzido.
+note right of PAID : Ingressos gerados\ne e-mail enviado.
+note right of EXPIRED : Limpeza de banco e\nestoque devolvido.
+@enduml
