@@ -7,9 +7,10 @@ import { CacheService } from '@infra/redis/services/cache.service';
 describe('ListTicketTypesUseCase', () => {
  let useCase: ListTicketTypesUseCase;
 
- const mockTicketTypesRepository = { findAllWithEvent: jest.fn() };
+ const mockTicketTypesRepository = { findByEvent: jest.fn() };
  const mockCacheService = { get: jest.fn(), set: jest.fn() };
  const mockConfigService = { get: jest.fn().mockReturnValue(300) };
+ const mockEventId = 'event-uuid-123';
 
  beforeEach(async () => {
   const module: TestingModule = await Test.createTestingModule({
@@ -28,33 +29,33 @@ describe('ListTicketTypesUseCase', () => {
  it('deve retornar do cache', async () => {
   const mockCached = { data: [], meta: { totalItems: 0 } };
   mockCacheService.get.mockResolvedValueOnce(mockCached);
-  const result = await useCase.execute({ page: 1, limit: 10 });
+  const result = await useCase.execute(mockEventId, { page: 1, limit: 10 });
   expect(result).toEqual(mockCached);
  });
 
  it('deve usar o fallback de page se apenas limit for fornecido (cobre ramificação)', async () => {
   mockCacheService.get.mockResolvedValueOnce(null);
-  mockTicketTypesRepository.findAllWithEvent.mockResolvedValueOnce([[], 0]);
+  mockTicketTypesRepository.findByEvent.mockResolvedValueOnce([[], 0]);
 
-  await useCase.execute({ limit: 15 });
+  await useCase.execute(mockEventId, { limit: 15 });
 
-  expect(mockTicketTypesRepository.findAllWithEvent).toHaveBeenCalledWith(0, 15);
+  expect(mockTicketTypesRepository.findByEvent).toHaveBeenCalledWith(mockEventId, 0, 15);
  });
 
  it('deve usar o fallback de limit se apenas page for fornecido (cobre ramificação)', async () => {
   mockCacheService.get.mockResolvedValueOnce(null);
-  mockTicketTypesRepository.findAllWithEvent.mockResolvedValueOnce([[], 0]);
+  mockTicketTypesRepository.findByEvent.mockResolvedValueOnce([[], 0]);
 
-  await useCase.execute({ page: 2 });
+  await useCase.execute(mockEventId, { page: 2 });
 
-  expect(mockTicketTypesRepository.findAllWithEvent).toHaveBeenCalledWith(20, 20);
+  expect(mockTicketTypesRepository.findByEvent).toHaveBeenCalledWith(mockEventId, 20, 20);
  });
 
  it('deve buscar no DB e salvar no cache', async () => {
   mockCacheService.get.mockResolvedValueOnce(null);
-  mockTicketTypesRepository.findAllWithEvent.mockResolvedValueOnce([[{ id: '1' }], 1]);
+  mockTicketTypesRepository.findByEvent.mockResolvedValueOnce([[{ id: '1' }], 1]);
 
-  const result = await useCase.execute({ page: 1, limit: 10 });
-  expect(mockCacheService.set).toHaveBeenCalledWith('ticket-types:list:1:10', result, 300);
+  const result = await useCase.execute(mockEventId, { page: 1, limit: 10 });
+  expect(mockCacheService.set).toHaveBeenCalledWith(`ticket-types:event:${mockEventId}:1:10`, result, 300);
  });
 });

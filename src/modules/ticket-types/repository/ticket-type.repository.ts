@@ -42,6 +42,21 @@ export class TicketTypesRepository extends BaseRepository<TicketType> {
     });
   }
 
+  async findByEvent(
+    eventId: string,
+    skip: number,
+    take: number,
+  ): Promise<[TicketType[], number]> {
+    return this.ticketTypeRepo.findAndCount({
+      where: { event: { id: eventId } },
+      skip,
+      take,
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+  }
+
   async decrementStock(
     id: string,
     quantity: number,

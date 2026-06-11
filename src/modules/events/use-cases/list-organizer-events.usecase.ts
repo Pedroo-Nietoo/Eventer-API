@@ -15,7 +15,7 @@ export class ListOrganizerEventsUseCase {
     private readonly usersRepository: UsersRepository,
     private readonly cacheService: CacheService,
     private readonly configService: ConfigService,
-  ) { }
+  ) {}
 
   async execute(
     organizerId: string,

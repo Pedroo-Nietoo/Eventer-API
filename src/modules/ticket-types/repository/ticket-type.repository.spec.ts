@@ -81,6 +81,27 @@ describe('TicketTypesRepository', () => {
     });
   });
 
+  describe('findByEvent', () => {
+    it('deve buscar lotes de um evento especifico, respeitando skip, take e order', async () => {
+      const eventId = 'event-uuid-123';
+      const skip = 0;
+      const take = 10;
+      const mockResult = [[{ id: 'lote-1' }], 1];
+
+      mockTypeORMRepo.findAndCount.mockResolvedValueOnce(mockResult);
+
+      const result = await repository.findByEvent(eventId, skip, take);
+
+      expect(typeormRepo.findAndCount).toHaveBeenCalledWith({
+        where: { event: { id: eventId } },
+        skip,
+        take,
+        order: { createdAt: 'DESC' },
+      });
+      expect(result).toEqual(mockResult);
+    });
+  });
+
   describe('decrementStock', () => {
     const ticketTypeId = 'lote-123';
     const quantity = 2;
@@ -101,7 +122,7 @@ describe('TicketTypesRepository', () => {
       );
     });
 
-    it('deve lançar BadRequestException se o estoque for insuficiente (affected: 0)', async () => {
+    it('deve lançar BadRequestException se o estoque for insuficiente', async () => {
       mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 0 });
 
       await expect(

@@ -66,15 +66,16 @@ describe('TicketTypesController', () => {
   });
 
   describe('findAll', () => {
-    it('deve chamar ListTicketTypesUseCase.execute com a paginação', async () => {
+    it('deve chamar ListTicketTypesUseCase.execute com o eventId e a paginação', async () => {
+      const eventId = 'event-uuid-123';
       const paginationDto: any = { page: 1, limit: 15 };
       const expectedResult: any = { data: [], meta: { totalItems: 0 } };
 
       mockListTicketTypesUseCase.execute.mockResolvedValue(expectedResult);
 
-      const result = await controller.findAll(paginationDto);
+      const result = await controller.findAll(eventId, paginationDto);
 
-      expect(listTicketTypesUseCase.execute).toHaveBeenCalledWith(paginationDto);
+      expect(listTicketTypesUseCase.execute).toHaveBeenCalledWith(eventId, paginationDto);
       expect(result).toEqual(expectedResult);
     });
   });

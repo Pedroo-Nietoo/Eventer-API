@@ -14,10 +14,7 @@ import { ListOrganizerEventsUseCase } from './use-cases/list-organizer-events.us
 import { UsersModule } from '@users/users.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Event]),
-    UsersModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Event]), UsersModule],
   controllers: [EventsController],
   providers: [
     EventsRepository,
@@ -32,4 +29,4 @@ import { UsersModule } from '@users/users.module';
   ],
   exports: [EventsRepository, FindEventUseCase],
 })
-export class EventsModule { }
+export class EventsModule {}

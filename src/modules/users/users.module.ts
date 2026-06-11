@@ -29,4 +29,4 @@ import { MailService } from '@services/mail/mail.service';
   ],
   exports: [UsersRepository, FindUserByEmailUseCase],
 })
-export class UsersModule { }
+export class UsersModule {}

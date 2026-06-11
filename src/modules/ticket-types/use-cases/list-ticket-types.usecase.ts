@@ -16,11 +16,12 @@ export class ListTicketTypesUseCase {
   ) {}
 
   async execute(
+    eventId: string,
     paginationDto: PaginationDto,
   ): Promise<PaginatedResponse<TicketTypeResponseDto>> {
     const { page = 1, limit = 20 } = paginationDto;
 
-    const cacheKey = `ticket-types:list:${page}:${limit}`;
+    const cacheKey = `ticket-types:event:${eventId}:${page}:${limit}`;
     const cachedData =
       await this.cacheService.get<PaginatedResponse<TicketTypeResponseDto>>(
         cacheKey,
@@ -32,8 +33,11 @@ export class ListTicketTypesUseCase {
 
     const skip = (page - 1) * limit;
 
-    const [ticketTypes, total] =
-      await this.ticketTypesRepository.findAllWithEvent(skip, limit);
+    const [ticketTypes, total] = await this.ticketTypesRepository.findByEvent(
+      eventId,
+      skip,
+      limit,
+    );
 
     const response = {
       data: TicketTypeMapper.toResponseList(ticketTypes),

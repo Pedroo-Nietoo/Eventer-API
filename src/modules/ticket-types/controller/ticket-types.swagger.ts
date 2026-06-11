@@ -45,7 +45,16 @@ export const SwaggerTicketTypeController = {
   FindAll: () =>
     applyDecorators(
       ApiExtraModels(TicketTypeResponseDto),
-      ApiOperation({ summary: 'Lista lotes de ingressos paginados' }),
+      ApiOperation({
+        summary: 'Lista lotes de ingressos de um evento específico',
+      }),
+      ApiQuery({
+        name: 'eventId',
+        type: String,
+        required: true,
+        description: 'ID do evento (UUID)',
+        example: '123e4567-e89b-12d3-a456-426614174000',
+      }),
       ApiQuery({
         name: 'page',
         type: Number,
@@ -139,7 +148,7 @@ export const SwaggerTicketTypeController = {
         description:
           'Marca um tipo de ingresso como removido. Bloqueia a exclusão se houver ingressos vendidos no lote.',
       }),
-      ApiNoContentResponse({ description: 'Lote removido com sucesso.' }), // Corrigido aqui
+      ApiNoContentResponse({ description: 'Lote removido com sucesso.' }),
       ApiBadRequestResponse({
         description: 'Não é possível excluir um lote que já possui vendas.',
       }),

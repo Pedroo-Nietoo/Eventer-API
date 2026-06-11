@@ -55,8 +55,11 @@ export class TicketTypesController {
 
   @Doc.FindAll()
   @Get()
-  findAll(@Query() paginationDto: PaginationDto) {
-    return this.listTicketTypesUseCase.execute(paginationDto);
+  findAll(
+    @Query('eventId', ParseUUIDPipe) eventId: string,
+    @Query() paginationDto: PaginationDto,
+  ) {
+    return this.listTicketTypesUseCase.execute(eventId, paginationDto);
   }
 
   @Doc.FindOne()
