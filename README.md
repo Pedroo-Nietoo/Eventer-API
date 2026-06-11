@@ -93,13 +93,14 @@ The project has two different documentations:
 - The **project diagrams** can be found in the `docs/diagrams` folder.
 
 ### Demo
-You can access the demo of the API on [this link](https://eventer-api-dev.onrender.com/api/docs). The credentials for the admin user are:
-- Email: `admin@eventer.com`
-- Password: `Senha123!`
+You can access the demo of the API on [this link](https://eventer-api-dev.onrender.com/api/docs).
 
 > [!NOTE]  
 > The demo is running on a free-tier hosting service, so it may take a few seconds to wake up the server if it has been idle for a while.
 > Also, the demo database is reset every 24 hours, so any data created will be lost after that.
+
+> [!WARNING]
+> The Resend API used for sending emails in the demo has a limit of 100 emails per month, so email functionality may be unavailable once the limit is reached. Also, the Resend API is configured to use a personal test email address, so emails will not be delivered to real inboxes.
 
 ## License
 
