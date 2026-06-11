@@ -56,6 +56,31 @@ describe('UsersRepository', () => {
     });
   });
 
+  describe('findByEmailWithDeleted', () => {
+    it('deve buscar um usuário pelo e-mail permitindo registros deletados logicamente (soft delete)', async () => {
+      const email = 'testuser@example.com';
+      const expectedUser = { id: 'uuid-123', email };
+
+      mockTypeORMRepo.findOne.mockResolvedValue(expectedUser);
+
+      const result = await repository.findByEmailWithDeleted(email);
+
+      expect(typeormRepo.findOne).toHaveBeenCalledWith({
+        where: { email },
+        withDeleted: true,
+      });
+      expect(result).toEqual(expectedUser);
+    });
+
+    it('deve retornar null se nenhum usuário for encontrado com o e-mail informado', async () => {
+      mockTypeORMRepo.findOne.mockResolvedValue(null);
+
+      const result = await repository.findByEmailWithDeleted('inexistente@test.com');
+
+      expect(result).toBeNull();
+    });
+  });
+
   describe('Soft Delete & Restore', () => {
     it('deve restaurar um utilizador', async () => {
       await repository.restoreAccount('uuid-1');

@@ -24,6 +24,13 @@ export class UsersRepository extends BaseRepository<User> {
       .getOne();
   }
 
+  async findByEmailWithDeleted(email: string): Promise<User | null> {
+    return this.usersRepo.findOne({
+      where: { email },
+      withDeleted: true,
+    });
+  }
+
   async findByIdWithDeleted(id: string): Promise<User | null> {
     return this.usersRepo.findOne({
       where: { id },
