@@ -16,10 +16,12 @@ import { DatabaseError } from '@common/interfaces/database-error.interface';
 export class CreateUserUseCase {
   private readonly logger = new Logger(CreateUserUseCase.name);
 
-  constructor(private readonly usersRepository: UsersRepository) { }
+  constructor(private readonly usersRepository: UsersRepository) {}
 
   async execute(dto: CreateUserDto): Promise<UserResponseDto> {
-    const existingUser = await this.usersRepository.findByEmailWithDeleted(dto.email);
+    const existingUser = await this.usersRepository.findByEmailWithDeleted(
+      dto.email,
+    );
 
     if (existingUser) {
       throw new ConflictException('Este e-mail já está em uso.');

@@ -11,9 +11,13 @@ import { EventsController } from './controller/events.controller';
 import { FindEventBySlugUseCase } from './use-cases/find-event-by-slug.usecase';
 import { EventsRepository } from './repository/events.repository';
 import { ListOrganizerEventsUseCase } from './use-cases/list-organizer-events.usecase';
+import { UsersModule } from '@users/users.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Event])],
+  imports: [
+    TypeOrmModule.forFeature([Event]),
+    UsersModule,
+  ],
   controllers: [EventsController],
   providers: [
     EventsRepository,
@@ -28,4 +32,4 @@ import { ListOrganizerEventsUseCase } from './use-cases/list-organizer-events.us
   ],
   exports: [EventsRepository, FindEventUseCase],
 })
-export class EventsModule {}
+export class EventsModule { }
