@@ -56,14 +56,16 @@ describe('AuthController (e2e)', () => {
   });
 
   describe('POST /auth/login', () => {
-    it('Deve realizar login com sucesso e retornar o access_token (Opaque Token)', async () => {
+    it('Deve realizar login com sucesso e retornar access_token e refresh_token opacos', async () => {
       const response = await request(app.getHttpServer())
         .post('/auth/login')
         .send({ email: testUser.email, password: testUser.password })
         .expect(200);
 
       expect(response.body).toHaveProperty('access_token');
+      expect(response.body).toHaveProperty('refresh_token');
       expect(typeof response.body.access_token).toBe('string');
+      expect(typeof response.body.refresh_token).toBe('string');
     });
 
     it('Deve retornar 401 Unauthorized para senha incorreta', async () => {
@@ -82,6 +84,36 @@ describe('AuthController (e2e)', () => {
         .expect(401);
 
       expect(response.body.message).toBe('E-mail ou senha incorretos.');
+    });
+  });
+
+  describe('POST /auth/refresh', () => {
+    let validRefreshToken: string;
+
+    beforeEach(async () => {
+      const loginRes = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: testUser.email, password: testUser.password });
+
+      validRefreshToken = loginRes.body.refresh_token;
+    });
+
+    it('Deve renovar a sessão com um refresh_token válido e rotacionar as chaves', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refresh_token: validRefreshToken })
+        .expect(200);
+
+      expect(response.body).toHaveProperty('access_token');
+      expect(response.body).toHaveProperty('refresh_token');
+      expect(response.body.refresh_token).not.toBe(validRefreshToken);
+    });
+
+    it('Deve retornar 401 Unauthorized se o refresh_token for inválido', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refresh_token: 'token_invalido_aleatorio' })
+        .expect(401);
     });
   });
 

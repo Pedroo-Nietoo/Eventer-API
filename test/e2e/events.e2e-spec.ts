@@ -20,6 +20,8 @@ describe('EventsController (e2e)', () => {
   let createdEventSlug: string;
 
   beforeAll(async () => {
+    jest.spyOn(ThrottlerGuard.prototype, 'canActivate').mockReturnValue(Promise.resolve(true));
+
     class MockStorageModule { }
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -27,8 +29,6 @@ describe('EventsController (e2e)', () => {
     })
       .overrideModule(StorageModule)
       .useModule(MockStorageModule)
-      .overrideGuard(ThrottlerGuard)
-      .useValue({ canActivate: () => true })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -80,11 +80,15 @@ describe('EventsController (e2e)', () => {
       const createEventDto = {
         title: 'Festival de Música E2E',
         description: 'Um grande festival de testes para passar na validação do DTO',
-        eventDate: new Date(Date.now() + 86400000).toISOString(),
+        eventStartDate: new Date(Date.now() + 86400000).toISOString(),
+        eventEndDate: new Date(Date.now() + 172800000).toISOString(),
+        locationName: 'Centro Multiuso',
+        address: 'Rua Principal, 100',
         latitude: -23.5614,
         longitude: -46.6562,
         coverImageUrl: 'https://exemplo.com/imagem.jpg',
         isAgeRestricted: false,
+        requiresDocument: false,
       };
 
       const response = await request(app.getHttpServer())
@@ -103,10 +107,15 @@ describe('EventsController (e2e)', () => {
       const createEventDto = {
         title: 'Evento Clandestino',
         description: 'Descrição completa para garantir que o erro seja 403 e não 400',
-        eventDate: new Date(Date.now() + 86400000).toISOString(),
+        eventStartDate: new Date(Date.now() + 86400000).toISOString(),
+        eventEndDate: new Date(Date.now() + 172800000).toISOString(),
+        locationName: 'Local Oculto',
+        address: 'Rua Desconhecida, 0',
         latitude: -23.5,
         longitude: -46.6,
         coverImageUrl: 'https://exemplo.com/imagem.jpg',
+        isAgeRestricted: false,
+        requiresDocument: false,
       };
 
       const response = await request(app.getHttpServer())
@@ -127,11 +136,15 @@ describe('EventsController (e2e)', () => {
         .send({
           title: 'Evento para Consulta',
           description: 'Descrição completa para garantir que o DTO aprove',
-          eventDate: new Date(Date.now() + 86400000).toISOString(),
+          eventStartDate: new Date(Date.now() + 86400000).toISOString(),
+          eventEndDate: new Date(Date.now() + 172800000).toISOString(),
+          locationName: 'Centro de Eventos',
+          address: 'Avenida Teste, 500',
           latitude: -22.9068,
           longitude: -43.1729,
           coverImageUrl: 'https://exemplo.com/imagem.jpg',
           isAgeRestricted: false,
+          requiresDocument: false,
         });
 
       expect(createRes.status).toBe(201);
@@ -147,6 +160,34 @@ describe('EventsController (e2e)', () => {
         .expect(200);
 
       expect(response.body.data.length).toBeGreaterThan(0);
+      expect(response.body.meta.totalItems).toBe(1);
+    });
+
+    it('GET /events?q=termo - Deve filtrar eventos pela busca textual (search)', async () => {
+      await request(app.getHttpServer())
+        .post('/events')
+        .set('Authorization', `Bearer ${creatorToken}`)
+        .send({
+          title: 'Festival Bistek Praia Comprida',
+          description: 'Evento específico para testar a query de busca no banco e cache',
+          eventStartDate: new Date(Date.now() + 86400000).toISOString(),
+          eventEndDate: new Date(Date.now() + 172800000).toISOString(),
+          locationName: 'Bistek Supermercados',
+          address: 'Rua do Mercado, 20',
+          latitude: -27.5900,
+          longitude: -48.5400,
+          coverImageUrl: 'https://exemplo.com/bistek.jpg',
+          isAgeRestricted: false,
+          requiresDocument: false,
+        });
+
+      const response = await request(app.getHttpServer())
+        .get('/events?q=bistek')
+        .set('Authorization', `Bearer ${commonToken}`)
+        .expect(200);
+
+      expect(response.body.data.length).toBe(1);
+      expect(response.body.data[0].title).toBe('Festival Bistek Praia Comprida');
       expect(response.body.meta.totalItems).toBe(1);
     });
 
@@ -197,11 +238,15 @@ describe('EventsController (e2e)', () => {
         .send({
           title: 'Evento Temporário',
           description: 'Descrição completa para garantir que o DTO aprove',
-          eventDate: new Date(Date.now() + 86400000).toISOString(),
+          eventStartDate: new Date(Date.now() + 86400000).toISOString(),
+          eventEndDate: new Date(Date.now() + 172800000).toISOString(),
+          locationName: 'Praça Central',
+          address: 'Rua das Flores, 1',
           latitude: -23.5,
           longitude: -46.6,
           coverImageUrl: 'https://exemplo.com/imagem.jpg',
-          isAgeRestricted: false
+          isAgeRestricted: false,
+          requiresDocument: false,
         });
 
       expect(createRes.status).toBe(201);
