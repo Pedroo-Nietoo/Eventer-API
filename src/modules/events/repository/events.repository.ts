@@ -3,7 +3,7 @@ import { Event } from '@events/entities/event.entity';
 import { EventMapper, NearbyEventRaw } from '@events/mappers/event.mapper';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, Repository } from 'typeorm';
 
 @Injectable()
 export class EventsRepository extends BaseRepository<Event> {
@@ -12,6 +12,45 @@ export class EventsRepository extends BaseRepository<Event> {
     private readonly eventsRepo: Repository<Event>,
   ) {
     super(eventsRepo);
+  }
+
+  async findAll(
+    skip = 0,
+    take = 20,
+    searchOrWhere?:
+      | string
+      | FindOptionsWhere<Event>
+      | FindOptionsWhere<Event>[],
+  ): Promise<Event[]> {
+    const where =
+      typeof searchOrWhere === 'string'
+        ? this.buildSearchWhere(searchOrWhere)
+        : searchOrWhere;
+
+    return super.findAll(skip, take, where);
+  }
+
+  async count(
+    searchOrWhere?:
+      | string
+      | FindOptionsWhere<Event>
+      | FindOptionsWhere<Event>[],
+  ): Promise<number> {
+    const where =
+      typeof searchOrWhere === 'string'
+        ? this.buildSearchWhere(searchOrWhere)
+        : searchOrWhere;
+
+    return super.count(where);
+  }
+
+  private buildSearchWhere(q?: string) {
+    if (!q) return undefined;
+    return [
+      { title: ILike(`%${q}%`) },
+      { description: ILike(`%${q}%`) },
+      { locationName: ILike(`%${q}%`) },
+    ];
   }
 
   async findNearby(lat: number, lng: number, radius: number, limit = 50) {

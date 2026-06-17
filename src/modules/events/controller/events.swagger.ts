@@ -107,6 +107,13 @@ export const SwaggerEventController = {
         description: 'Quantidade de itens retornados por página (padrão: 20)',
         example: 20,
       }),
+      ApiQuery({
+        name: 'q',
+        type: String,
+        required: false,
+        description: 'Termo de busca para filtrar eventos',
+        example: 'rock',
+      }),
       ApiOkResponse({
         description: 'Lista de eventos recuperada com sucesso.',
         schema: {
@@ -197,6 +204,13 @@ export const SwaggerEventController = {
         required: false,
         description: 'Itens por página (padrão: 20)',
         example: 20,
+      }),
+      ApiQuery({
+        name: 'q',
+        type: String,
+        required: false,
+        description: 'Termo de busca para filtrar eventos',
+        example: 'rock',
       }),
       ApiOkResponse({
         description: 'Lista de eventos do organizador recuperada com sucesso.',

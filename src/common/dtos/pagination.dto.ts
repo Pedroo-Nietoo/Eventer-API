@@ -1,4 +1,4 @@
-import { IsOptional, IsInt, Min, Max } from 'class-validator';
+import { IsOptional, IsInt, Min, Max, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class PaginationDto {
@@ -14,4 +14,8 @@ export class PaginationDto {
   @Min(1, { message: 'O limite mínimo por página é 1.' })
   @Max(100, { message: 'O limite máximo por página é 100.' })
   limit?: number = 10;
+
+  @IsOptional()
+  @IsString({ message: 'O termo de busca deve ser um texto.' })
+  q?: string;
 }

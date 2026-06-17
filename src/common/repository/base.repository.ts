@@ -18,14 +18,19 @@ export abstract class BaseRepository<T extends { id: string }> {
 
   async findById(id: string): Promise<T | null> {
     return this.repository.findOne({
-      where: { id } as FindOptionsWhere<T>,
+      where: { id } as unknown as FindOptionsWhere<T>,
     });
   }
 
-  async findAll(skip = 0, take = 20): Promise<T[]> {
+  async findAll(
+    skip = 0,
+    take = 20,
+    where?: FindOptionsWhere<T> | FindOptionsWhere<T>[],
+  ): Promise<T[]> {
     return this.repository.find({
       skip,
       take,
+      where,
     });
   }
 
@@ -33,8 +38,10 @@ export abstract class BaseRepository<T extends { id: string }> {
     return this.repository.findAndCount(options);
   }
 
-  async count(): Promise<number> {
-    return this.repository.count();
+  async count(
+    where?: FindOptionsWhere<T> | FindOptionsWhere<T>[],
+  ): Promise<number> {
+    return this.repository.count({ where });
   }
 
   async delete(id: string) {

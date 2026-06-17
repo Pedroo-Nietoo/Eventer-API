@@ -28,7 +28,9 @@ describe('BaseRepository', () => {
    softDelete: jest.fn(),
   };
 
-  repository = new DummyRepository(mockTypeORMRepo as Repository<DummyEntity>);
+  repository = new DummyRepository(
+   mockTypeORMRepo as Repository<DummyEntity>,
+  );
  });
 
  afterEach(() => {
@@ -75,26 +77,38 @@ describe('BaseRepository', () => {
  });
 
  describe('findAll', () => {
-  it('deve chamar o find do TypeORM aplicando paginação padrão', async () => {
+  it('deve chamar o find do TypeORM aplicando paginação padrão sem where', async () => {
    const entities = [{ id: '1', name: 'Teste' }] as DummyEntity[];
    (mockTypeORMRepo.find as jest.Mock).mockResolvedValue(entities);
 
    const result = await repository.findAll();
 
-   expect(mockTypeORMRepo.find).toHaveBeenCalledWith({ skip: 0, take: 20 });
+   expect(mockTypeORMRepo.find).toHaveBeenCalledWith({
+    skip: 0,
+    take: 20,
+    where: undefined,
+   });
    expect(result).toEqual(entities);
   });
 
-  it('deve chamar o find com valores customizados', async () => {
-   await repository.findAll(10, 50);
-   expect(mockTypeORMRepo.find).toHaveBeenCalledWith({ skip: 10, take: 50 });
+  it('deve chamar o find com valores customizados e where clause', async () => {
+   const where = { name: 'Teste' };
+   await repository.findAll(10, 50, where);
+   expect(mockTypeORMRepo.find).toHaveBeenCalledWith({
+    skip: 10,
+    take: 50,
+    where,
+   });
   });
  });
 
  describe('findAndCount', () => {
   it('deve repassar as opções para o findAndCount do TypeORM', async () => {
    const options = { where: { name: 'Teste' } };
-   const mockResult = [[{ id: '1', name: 'Teste' }], 1] as [DummyEntity[], number];
+   const mockResult = [
+    [{ id: '1', name: 'Teste' }],
+    1,
+   ] as [DummyEntity[], number];
 
    (mockTypeORMRepo.findAndCount as jest.Mock).mockResolvedValue(mockResult);
 
@@ -106,13 +120,23 @@ describe('BaseRepository', () => {
  });
 
  describe('count', () => {
-  it('deve retornar o total de registros', async () => {
+  it('deve retornar o total de registros sem where', async () => {
    (mockTypeORMRepo.count as jest.Mock).mockResolvedValue(42);
 
    const result = await repository.count();
 
-   expect(mockTypeORMRepo.count).toHaveBeenCalled();
+   expect(mockTypeORMRepo.count).toHaveBeenCalledWith({ where: undefined });
    expect(result).toBe(42);
+  });
+
+  it('deve retornar o total de registros com where', async () => {
+   const where = { name: 'Teste' };
+   (mockTypeORMRepo.count as jest.Mock).mockResolvedValue(10);
+
+   const result = await repository.count(where);
+
+   expect(mockTypeORMRepo.count).toHaveBeenCalledWith({ where });
+   expect(result).toBe(10);
   });
  });
 

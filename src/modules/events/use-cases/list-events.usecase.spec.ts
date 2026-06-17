@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ListEventsUseCase } from './list-events.usecase';
 import { EventsRepository } from '@events/repository/events.repository';
 import { EventMapper } from '@events/mappers/event.mapper';
-import { PaginationDto } from '@common/dtos/pagination.dto';
 import { ConfigService } from '@nestjs/config';
 import { CacheService } from '@infra/redis/services/cache.service';
 
@@ -37,13 +36,14 @@ describe('ListEventsUseCase', () => {
  it('deve retornar dados do cache se disponíveis', async () => {
   mockCacheService.get.mockResolvedValueOnce(mockCachedResponse);
 
-  const result = await useCase.execute({ page: 1, limit: 10 });
+  const result = await useCase.execute({ page: 1, limit: 10, q: 'teste' });
 
   expect(mockEventsRepository.findAll).not.toHaveBeenCalled();
   expect(result).toEqual(mockCachedResponse);
+  expect(mockCacheService.get).toHaveBeenCalledWith('events:list:1:10:q:teste');
  });
 
- it('deve buscar no banco e salvar no cache se não houver cache', async () => {
+ it('deve buscar no banco e salvar no cache se não houver cache (sem q)', async () => {
   mockCacheService.get.mockResolvedValueOnce(null);
   mockEventsRepository.findAll.mockResolvedValueOnce(mockEvents);
   mockEventsRepository.count.mockResolvedValueOnce(25);
@@ -51,20 +51,35 @@ describe('ListEventsUseCase', () => {
 
   const result = await useCase.execute({ page: 1, limit: 10 });
 
-  expect(mockEventsRepository.findAll).toHaveBeenCalledWith(0, 10);
-  expect(mockCacheService.set).toHaveBeenCalledWith('events:list:1:10', result, 300);
+  expect(mockEventsRepository.findAll).toHaveBeenCalledWith(0, 10, undefined);
+  expect(mockEventsRepository.count).toHaveBeenCalledWith(undefined);
+  expect(mockCacheService.set).toHaveBeenCalledWith('events:list:1:10:q:all', result, 300);
   expect(result.data).toEqual(mockResponseList);
  });
 
- it('deve usar valores padrão quando page e limit não são fornecidos, e salvar no cache', async () => {
+ it('deve buscar no banco e salvar no cache com TTL menor se houver busca (com q)', async () => {
+  mockCacheService.get.mockResolvedValueOnce(null);
+  mockEventsRepository.findAll.mockResolvedValueOnce(mockEvents);
+  mockEventsRepository.count.mockResolvedValueOnce(2);
+  jest.spyOn(EventMapper, 'toResponseList').mockReturnValue(mockResponseList as any);
+
+  const result = await useCase.execute({ page: 1, limit: 10, q: ' Rock ' });
+
+  expect(mockEventsRepository.findAll).toHaveBeenCalledWith(0, 10, ' Rock ');
+  expect(mockEventsRepository.count).toHaveBeenCalledWith(' Rock ');
+  expect(mockCacheService.set).toHaveBeenCalledWith('events:list:1:10:q:rock', result, 60);
+  expect(result.data).toEqual(mockResponseList);
+ });
+
+ it('deve usar valores padrão quando page e limit não são fornecidos', async () => {
   mockCacheService.get.mockResolvedValueOnce(null);
   mockEventsRepository.findAll.mockResolvedValueOnce([]);
   mockEventsRepository.count.mockResolvedValueOnce(0);
 
   const result = await useCase.execute({});
 
-  expect(mockEventsRepository.findAll).toHaveBeenCalledWith(0, 20);
-  expect(mockCacheService.set).toHaveBeenCalledWith('events:list:1:20', result, 300);
+  expect(mockEventsRepository.findAll).toHaveBeenCalledWith(0, 20, undefined);
+  expect(mockCacheService.set).toHaveBeenCalledWith('events:list:1:20:q:all', result, 300);
   expect(result.meta.currentPage).toBe(1);
  });
 });

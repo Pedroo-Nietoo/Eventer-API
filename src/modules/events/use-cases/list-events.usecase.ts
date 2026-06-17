@@ -18,9 +18,11 @@ export class ListEventsUseCase {
   async execute(
     paginationDto: PaginationDto,
   ): Promise<PaginatedResponse<EventResponseDto>> {
-    const { page = 1, limit = 20 } = paginationDto;
+    const { page = 1, limit = 20, q } = paginationDto;
 
-    const cacheKey = `events:list:${page}:${limit}`;
+    const searchKey = q ? q.trim().toLowerCase() : 'all';
+    const cacheKey = `events:list:${page}:${limit}:q:${searchKey}`;
+
     const cachedData =
       await this.cacheService.get<PaginatedResponse<EventResponseDto>>(
         cacheKey,
@@ -31,8 +33,9 @@ export class ListEventsUseCase {
     }
 
     const skip = (page - 1) * limit;
-    const events = await this.eventsRepository.findAll(skip, limit);
-    const total = await this.eventsRepository.count();
+
+    const events = await this.eventsRepository.findAll(skip, limit, q);
+    const total = await this.eventsRepository.count(q);
 
     const response = {
       data: EventMapper.toResponseList(events),
@@ -45,7 +48,10 @@ export class ListEventsUseCase {
       },
     };
 
-    const ttl = this.configService.get<number>('CACHE_TTL', 300);
+    const defaultTtl = this.configService.get<number>('CACHE_TTL', 300);
+    const searchTtl = 60;
+    const ttl = q ? searchTtl : defaultTtl;
+
     await this.cacheService.set(cacheKey, response, ttl);
 
     return response;
