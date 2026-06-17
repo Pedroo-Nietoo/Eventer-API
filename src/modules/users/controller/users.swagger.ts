@@ -91,6 +91,22 @@ export const SwaggerUserController = {
       }),
     ),
 
+  GetMe: () =>
+    applyDecorators(
+      ApiOperation({
+        summary: 'Busca o perfil do usuário logado',
+        description:
+          'Retorna os dados do próprio usuário autenticado com base no token JWT ativo.',
+      }),
+      ApiOkResponse({ type: UserResponseDto }),
+      ApiUnauthorizedResponse({
+        description: 'Acesso negado. Autenticação necessária.',
+      }),
+      ApiInternalServerErrorResponse({
+        description: 'Erro interno do servidor.',
+      }),
+    ),
+
   FindOne: () =>
     applyDecorators(
       ApiOperation({

@@ -56,6 +56,12 @@ export class UsersController {
     return this.listUsersUseCase.execute(paginationDto, user);
   }
 
+  @Doc.GetMe()
+  @Get('me')
+  getMe(@CurrentUser() user: AuthenticatedUser) {
+    return this.findUserUseCase.execute(user.id, user);
+  }
+
   @Doc.FindOne()
   @Get(':id')
   findOne(

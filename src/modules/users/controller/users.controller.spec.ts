@@ -79,6 +79,19 @@ describe('UsersController', () => {
     });
   });
 
+  describe('getMe', () => {
+    it('deve chamar FindUserUseCase.execute utilizando o ID do usuário logado', async () => {
+      const expectedResult: any = { id: 'uuid-123', username: 'testuser' };
+
+      mockFindUserUseCase.execute.mockResolvedValue(expectedResult);
+
+      const result = await controller.getMe(mockCurrentUser);
+
+      expect(findUserUseCase.execute).toHaveBeenCalledWith(mockCurrentUser.id, mockCurrentUser);
+      expect(result).toEqual(expectedResult);
+    });
+  });
+
   describe('findOne', () => {
     it('deve chamar FindUserUseCase.execute com o ID e o currentUser corretos', async () => {
       const id = 'uuid-123';
