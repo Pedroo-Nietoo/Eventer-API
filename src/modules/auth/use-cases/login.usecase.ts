@@ -17,6 +17,7 @@ export class LoginUseCase {
 
   async execute(user: AuthenticatedUser) {
     const dbUser = await this.usersRepository.findByIdWithDeleted(user.id);
+
     if (dbUser?.deletedAt) {
       await this.usersRepository.restoreAccount(user.id);
       this.logger.log(
@@ -28,10 +29,20 @@ export class LoginUseCase {
 
     const payload = { sub: user.id, role: user.role };
     const jwtToken = await this.jwtService.signAsync(payload);
-    const opaqueToken = randomBytes(32).toString('hex');
 
-    await this.sessionService.createSession(user.id, opaqueToken, jwtToken);
+    const opaqueAccessToken = randomBytes(32).toString('hex');
+    const opaqueRefreshToken = randomBytes(64).toString('hex');
 
-    return { access_token: opaqueToken };
+    await this.sessionService.createSession(
+      user.id,
+      opaqueAccessToken,
+      opaqueRefreshToken,
+      jwtToken,
+    );
+
+    return {
+      access_token: opaqueAccessToken,
+      refresh_token: opaqueRefreshToken,
+    };
   }
 }

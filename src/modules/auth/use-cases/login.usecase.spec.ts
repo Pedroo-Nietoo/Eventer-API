@@ -56,7 +56,14 @@ describe('LoginUseCase', () => {
 
    expect(mockUsersRepository.restoreAccount).not.toHaveBeenCalled();
    expect(mockSessionService.invalidatePreviousSession).toHaveBeenCalledWith(mockUser.id);
+   expect(mockSessionService.createSession).toHaveBeenCalledWith(
+    mockUser.id,
+    expect.any(String),
+    expect.any(String),
+    mockJwtToken
+   );
    expect(result).toHaveProperty('access_token');
+   expect(result).toHaveProperty('refresh_token');
   });
 
   it('deve reativar a conta antes do login se o utilizador possuir deletedAt', async () => {

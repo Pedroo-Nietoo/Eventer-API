@@ -9,6 +9,7 @@ import { LocalStrategy } from './strategies/local.strategy';
 import { ValidateUserUseCase } from './use-cases/validate-user.usecase';
 import { LoginUseCase } from './use-cases/login.usecase';
 import { LogoutUseCase } from './use-cases/logout.usecase';
+import { RefreshTokenUseCase } from './use-cases/refresh-token.usecase';
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { LogoutUseCase } from './use-cases/logout.usecase';
         secret: configService.get<string>('JWT_SECRET') || 'secretKey',
         signOptions: {
           expiresIn: (configService.get<string>('JWT_EXPIRES_IN') ||
-            '24h') as '24h',
+            '15m') as '15m',
           issuer: configService.get<string>('JWT_ISSUER') || 'eventer-api',
           audience:
             configService.get<string>('JWT_AUDIENCE') || 'eventer-api-users',
@@ -31,7 +32,13 @@ import { LogoutUseCase } from './use-cases/logout.usecase';
     }),
   ],
   controllers: [AuthController],
-  providers: [LocalStrategy, ValidateUserUseCase, LoginUseCase, LogoutUseCase],
+  providers: [
+    LocalStrategy,
+    ValidateUserUseCase,
+    LoginUseCase,
+    LogoutUseCase,
+    RefreshTokenUseCase,
+  ],
   exports: [JwtModule, LogoutUseCase],
 })
 export class AuthModule {}

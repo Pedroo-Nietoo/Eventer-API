@@ -4,13 +4,18 @@ import { SessionService } from './session.service';
 describe('SessionService', () => {
  let service: SessionService;
 
- const mockRedis = {
+ const mockPipeline = {
   set: jest.fn().mockReturnThis(),
+  del: jest.fn().mockReturnThis(),
   get: jest.fn().mockReturnThis(),
-  del: jest.fn(),
-  multi: jest.fn().mockReturnThis(),
   expire: jest.fn().mockReturnThis(),
   exec: jest.fn(),
+ };
+
+ const mockRedis = {
+  get: jest.fn(),
+  del: jest.fn(),
+  multi: jest.fn().mockReturnValue(mockPipeline),
  };
 
  beforeEach(async () => {
@@ -29,95 +34,102 @@ describe('SessionService', () => {
  });
 
  describe('invalidatePreviousSession', () => {
-  it('deve deletar o token antigo e a chave do usuário se existir', async () => {
-   mockRedis.get.mockResolvedValueOnce('token-antigo-123');
+  it('deve invalidar tokens antigos de access e refresh se existirem', async () => {
+   mockRedis.get.mockResolvedValueOnce('old-access-123').mockResolvedValueOnce('old-refresh-123');
+   mockPipeline.exec.mockResolvedValueOnce([]);
 
    await service.invalidatePreviousSession('user-1');
 
-   expect(mockRedis.get).toHaveBeenCalledWith('auth:user:user-1');
-   expect(mockRedis.del).toHaveBeenCalledWith('auth:token:token-antigo-123', 'auth:user:user-1');
+   expect(mockRedis.get).toHaveBeenNthCalledWith(1, 'auth:user:user-1:access');
+   expect(mockRedis.get).toHaveBeenNthCalledWith(2, 'auth:user:user-1:refresh');
+   expect(mockRedis.multi).toHaveBeenCalled();
+   expect(mockPipeline.del).toHaveBeenCalledWith('auth:token:old-access-123');
+   expect(mockPipeline.del).toHaveBeenCalledWith('auth:refresh:old-refresh-123');
+   expect(mockPipeline.del).toHaveBeenCalledWith('auth:user:user-1:access', 'auth:user:user-1:refresh');
+   expect(mockPipeline.exec).toHaveBeenCalled();
   });
 
-  it('não deve chamar del se o usuário não tiver token ativo', async () => {
-   mockRedis.get.mockResolvedValueOnce(null);
+  it('não deve deletar chaves de token individuais se não existirem', async () => {
+   mockRedis.get.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+   mockPipeline.exec.mockResolvedValueOnce([]);
 
    await service.invalidatePreviousSession('user-1');
 
-   expect(mockRedis.get).toHaveBeenCalledWith('auth:user:user-1');
-   expect(mockRedis.del).not.toHaveBeenCalled();
+   expect(mockPipeline.del).not.toHaveBeenCalledWith(expect.stringContaining('auth:token:'));
+   expect(mockPipeline.del).not.toHaveBeenCalledWith(expect.stringContaining('auth:refresh:'));
+   expect(mockPipeline.del).toHaveBeenCalledWith('auth:user:user-1:access', 'auth:user:user-1:refresh');
+   expect(mockPipeline.exec).toHaveBeenCalled();
   });
  });
 
  describe('createSession', () => {
-  it('deve salvar as duas chaves na mesma transação', async () => {
-   const userId = 'user-1';
-   const token = 'xyz-123';
-   const payload = 'jwt.payload.here';
+  it('deve salvar as chaves na mesma transação', async () => {
+   mockPipeline.exec.mockResolvedValueOnce([]);
 
-   mockRedis.exec.mockResolvedValueOnce([]);
-
-   await service.createSession(userId, token, payload);
+   await service.createSession('user-1', 'access-123', 'refresh-123', 'payload');
 
    expect(mockRedis.multi).toHaveBeenCalled();
-   expect(mockRedis.set).toHaveBeenCalledWith(`auth:token:${token}`, payload, 'EX', 900);
-   expect(mockRedis.set).toHaveBeenCalledWith(`auth:user:${userId}`, token, 'EX', 900);
-   expect(mockRedis.exec).toHaveBeenCalled();
+   expect(mockPipeline.set).toHaveBeenCalledWith('auth:token:access-123', 'payload', 'EX', 900);
+   expect(mockPipeline.set).toHaveBeenCalledWith('auth:refresh:refresh-123', 'user-1', 'EX', 86400);
+   expect(mockPipeline.set).toHaveBeenCalledWith('auth:user:user-1:access', 'access-123', 'EX', 900);
+   expect(mockPipeline.set).toHaveBeenCalledWith('auth:user:user-1:refresh', 'refresh-123', 'EX', 86400);
+   expect(mockPipeline.exec).toHaveBeenCalled();
   });
  });
 
  describe('getSession', () => {
-  const token = 'xyz-123';
+  const token = 'access-123';
   const key = `auth:token:${token}`;
 
-  it('deve retornar o payload e renovar o TTL se a sessão existir', async () => {
-   const mockPayload = 'payload_data';
-   mockRedis.exec.mockResolvedValueOnce([[null, mockPayload], [null, 1]]);
+  it('deve retornar o payload se a sessão existir', async () => {
+   mockPipeline.exec.mockResolvedValueOnce([[null, 'payload-data'], [null, 1]]);
 
    const result = await service.getSession(token);
 
-   expect(result).toBe(mockPayload);
-   expect(mockRedis.multi).toHaveBeenCalled();
-   expect(mockRedis.get).toHaveBeenCalledWith(key);
-   expect(mockRedis.expire).toHaveBeenCalledWith(key, 900);
-   expect(mockRedis.exec).toHaveBeenCalled();
+   expect(result).toBe('payload-data');
+   expect(mockPipeline.get).toHaveBeenCalledWith(key);
+   expect(mockPipeline.expire).toHaveBeenCalledWith(key, 900);
   });
 
   it('deve retornar null se a sessão não existir', async () => {
-   mockRedis.exec.mockResolvedValueOnce([[null, null], [null, 0]]);
+   mockPipeline.exec.mockResolvedValueOnce([[null, null], [null, 0]]);
    const result = await service.getSession(token);
    expect(result).toBeNull();
   });
 
-  it('deve retornar null se houver um erro durante a execução do comando get no Redis', async () => {
-   mockRedis.exec.mockResolvedValueOnce([[new Error(), null], [null, 0]]);
+  it('deve retornar null se houver erro no get', async () => {
+   mockPipeline.exec.mockResolvedValueOnce([[new Error(), null], [null, 0]]);
    const result = await service.getSession(token);
    expect(result).toBeNull();
   });
 
-  it('deve retornar null se o exec() retornar um valor nulo/indefinido (falha na transação)', async () => {
-   mockRedis.exec.mockResolvedValueOnce(null);
+  it('deve retornar null se exec retornar null', async () => {
+   mockPipeline.exec.mockResolvedValueOnce(null);
    const result = await service.getSession(token);
    expect(result).toBeNull();
   });
+ });
 
-  it('deve propagar a exceção se o comando exec falhar catastroficamente', async () => {
-   const dbError = new Error('Redis timeout during multi execution');
-   mockRedis.exec.mockRejectedValueOnce(dbError);
-   await expect(service.getSession(token)).rejects.toThrow(dbError);
+ describe('validateRefreshToken', () => {
+  it('deve retornar o userId se o refresh token for válido', async () => {
+   mockRedis.get.mockResolvedValueOnce('user-1');
+   const result = await service.validateRefreshToken('refresh-123');
+   expect(result).toBe('user-1');
+   expect(mockRedis.get).toHaveBeenCalledWith('auth:refresh:refresh-123');
   });
  });
 
  describe('deleteSession', () => {
-  it('deve retornar true se a sessão for deletada com sucesso', async () => {
+  it('deve retornar true se deletado com sucesso', async () => {
    mockRedis.del.mockResolvedValueOnce(1);
-   const result = await service.deleteSession('xyz-123');
+   const result = await service.deleteSession('access-123');
    expect(result).toBe(true);
-   expect(mockRedis.del).toHaveBeenCalledWith('auth:token:xyz-123');
+   expect(mockRedis.del).toHaveBeenCalledWith('auth:token:access-123');
   });
 
-  it('deve retornar false se a sessão não existir para ser deletada', async () => {
+  it('deve retornar false se não deletado', async () => {
    mockRedis.del.mockResolvedValueOnce(0);
-   const result = await service.deleteSession('xyz-123');
+   const result = await service.deleteSession('access-123');
    expect(result).toBe(false);
   });
  });

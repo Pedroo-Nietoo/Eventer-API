@@ -1,5 +1,7 @@
+// auth.swagger.ts
 import { LoginResponseDto } from '@auth/dto/login-response.dto';
 import { LoginDto } from '@auth/dto/login.dto';
+import { RefreshTokenDto } from '@auth/dto/refresh-token.dto';
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiOperation,
@@ -19,7 +21,8 @@ export const SwaggerAuthController = {
     applyDecorators(
       ApiOperation({
         summary: 'Realiza o login do usuário',
-        description: 'Gera um token após validar e-mail e senha.',
+        description:
+          'Gera tokens opacos (access e refresh) após validar credenciais.',
       }),
       ApiBody({ type: LoginDto }),
       ApiOkResponse({
@@ -31,16 +34,33 @@ export const SwaggerAuthController = {
       }),
     ),
 
+  Refresh: () =>
+    applyDecorators(
+      ApiOperation({
+        summary: 'Renova a sessão do usuário',
+        description:
+          'Recebe o refresh_token, invalida o antigo e gera um novo par de tokens.',
+      }),
+      ApiBody({ type: RefreshTokenDto }),
+      ApiOkResponse({
+        description: 'Tokens renovados com sucesso.',
+        type: LoginResponseDto,
+      }),
+      ApiUnauthorizedResponse({
+        description: 'Refresh token inválido, expirado ou acesso revogado.',
+      }),
+    ),
+
   Logout: () =>
     applyDecorators(
       ApiBearerAuth(),
       ApiOperation({
         summary: 'Encerra a sessão atual',
         description:
-          'Recebe o token do usuário via cabeçalho Authorization e o remove da lista de sessões ativas, invalidando-o para requisições futuras.',
+          'Remove todos os índices da sessão no Redis (access e refresh).',
       }),
       ApiNoContentResponse({
-        description: 'Logout efetuado com sucesso (token invalidado/removido).',
+        description: 'Logout efetuado com sucesso.',
       }),
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Token ausente ou inválido.',
