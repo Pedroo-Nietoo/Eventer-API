@@ -77,9 +77,10 @@ export class CreateOrderUseCase {
         coverImageUrl: ticketType.event.coverImageUrl,
       });
 
-      await this.ordersRepository.updateSessionId(
+      await this.ordersRepository.updateStripeData(
         savedOrder.id,
         session.id,
+        session.url as string,
         this.dataSource.manager,
       );
 

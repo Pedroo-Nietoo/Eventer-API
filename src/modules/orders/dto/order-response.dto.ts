@@ -9,6 +9,7 @@ export class OrderResponseDto {
   totalPrice: number;
   attendeeNames: string[];
   status: OrderStatus;
+  checkoutUrl?: string;
   createdAt: Date;
   updatedAt: Date;
 }

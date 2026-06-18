@@ -1,6 +1,75 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TicketStatus } from '@tickets/entities/ticket.entity';
 
+export class TicketEventResponseDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiPropertyOptional()
+  organizerId?: string;
+
+  @ApiPropertyOptional()
+  slug?: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiPropertyOptional()
+  description?: string;
+
+  @ApiPropertyOptional()
+  coverImageUrl?: string;
+
+  @ApiPropertyOptional()
+  isAgeRestricted?: boolean;
+
+  @ApiPropertyOptional()
+  requiresDocument?: boolean;
+
+  @ApiPropertyOptional()
+  eventStartDate?: Date;
+
+  @ApiPropertyOptional()
+  eventEndDate?: Date;
+
+  @ApiPropertyOptional()
+  locationName?: string;
+
+  @ApiPropertyOptional()
+  address?: string;
+
+  @ApiPropertyOptional()
+  location?: any;
+
+  @ApiPropertyOptional()
+  createdAt?: Date;
+}
+
+export class TicketTypeNestedResponseDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiPropertyOptional()
+  name?: string;
+
+  @ApiPropertyOptional()
+  price?: number;
+
+  @ApiPropertyOptional({ type: () => TicketEventResponseDto })
+  event?: TicketEventResponseDto;
+}
+
+export class TicketUserResponseDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiPropertyOptional()
+  username?: string;
+
+  @ApiPropertyOptional()
+  email?: string;
+}
+
 export class TicketResponseDto {
   @ApiProperty({ example: 'f39b6f84-7e5d-4a1e-9b3b-1f0e5a6d7c8b' })
   id: string;
@@ -17,25 +86,11 @@ export class TicketResponseDto {
   @ApiProperty()
   createdAt: Date;
 
-  @ApiProperty({
-    example: { id: 'u-123', username: 'johndoe', email: 'john@email.com' },
-  })
-  user: { id: string; username?: string; email?: string };
+  @ApiPropertyOptional({ type: () => TicketUserResponseDto })
+  user?: TicketUserResponseDto;
 
-  @ApiProperty({
-    example: {
-      id: 'tt-456',
-      name: 'Lote VIP',
-      price: 150.99,
-      event: { id: 'e-789', title: 'Eventer Festival' },
-    },
-  })
-  ticketType: {
-    id: string;
-    name?: string;
-    price?: number;
-    event?: { id: string; title?: string };
-  };
+  @ApiPropertyOptional({ type: () => TicketTypeNestedResponseDto })
+  ticketType?: TicketTypeNestedResponseDto;
 
   @ApiPropertyOptional({ example: 150.99 })
   purchasePrice?: number;

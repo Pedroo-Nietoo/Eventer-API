@@ -7,6 +7,7 @@ export class OrderMapper {
       id: entity.id,
       userId: entity.userId,
       ticketTypeId: entity.ticketTypeId,
+      checkoutUrl: entity.checkoutUrl,
       quantity: entity.quantity,
       attendeeNames: entity.attendeeNames,
       unitPrice: Number(entity.unitPrice),

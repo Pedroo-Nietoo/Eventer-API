@@ -18,7 +18,7 @@ describe('CreateOrderUseCase', () => {
 
  const mockOrdersRepository = {
   createOrder: jest.fn(),
-  updateSessionId: jest.fn(),
+  updateStripeData: jest.fn(),
   updateStatus: jest.fn(),
  };
 
@@ -115,9 +115,10 @@ describe('CreateOrderUseCase', () => {
     coverImageUrl: 'https://image.com/img.png',
    });
 
-   expect(mockOrdersRepository.updateSessionId).toHaveBeenCalledWith(
+   expect(mockOrdersRepository.updateStripeData).toHaveBeenCalledWith(
     'order-1',
     'sess_1',
+    'https://stripe.com/pay',
     mockDataSource.manager,
    );
 

@@ -72,21 +72,22 @@ describe('OrdersRepository', () => {
   });
  });
 
- describe('updateSessionId', () => {
+ describe('updateStripeData', () => {
   const orderId = 'order-123';
   const sessionId = 'sess_xyz';
+  const checkoutUrl = 'https://stripe.com/pay';
 
-  it('deve atualizar o sessionId usando o repositório padrão', async () => {
-   await repository.updateSessionId(orderId, sessionId);
+  it('deve atualizar os dados do stripe usando o repositório padrão', async () => {
+   await repository.updateStripeData(orderId, sessionId, checkoutUrl);
 
-   expect(typeormRepo.update).toHaveBeenCalledWith(orderId, { stripeSessionId: sessionId });
+   expect(typeormRepo.update).toHaveBeenCalledWith(orderId, { stripeSessionId: sessionId, checkoutUrl });
   });
 
-  it('deve atualizar o sessionId usando o EntityManager (Transação)', async () => {
-   await repository.updateSessionId(orderId, sessionId, mockEntityManager);
+  it('deve atualizar os dados do stripe usando o EntityManager (Transação)', async () => {
+   await repository.updateStripeData(orderId, sessionId, checkoutUrl, mockEntityManager);
 
    expect(mockEntityManager.getRepository).toHaveBeenCalledWith(Order);
-   expect(mockTypeORMRepo.update).toHaveBeenCalledWith(orderId, { stripeSessionId: sessionId });
+   expect(mockTypeORMRepo.update).toHaveBeenCalledWith(orderId, { stripeSessionId: sessionId, checkoutUrl });
   });
  });
 

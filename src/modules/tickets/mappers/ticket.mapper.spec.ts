@@ -26,8 +26,19 @@ describe('TicketMapper', () => {
      totalQuantity: 100,
      event: {
       id: 'event-000',
+      organizerId: 'org-123',
+      slug: 'nestjs-summit',
       title: 'NestJS Summit',
-      description: 'Ignorado pelo mapper',
+      description: 'Descrição completa',
+      coverImageUrl: 'https://image.com',
+      isAgeRestricted: false,
+      requiresDocument: true,
+      eventStartDate: baseDate,
+      eventEndDate: baseDate,
+      locationName: 'Arena',
+      address: 'Rua Principal 123',
+      location: { lat: -23.5, lng: -46.6 },
+      createdAt: baseDate,
      },
     },
    } as any;
@@ -52,7 +63,19 @@ describe('TicketMapper', () => {
      price: 150.99,
      event: {
       id: 'event-000',
+      organizerId: 'org-123',
+      slug: 'nestjs-summit',
       title: 'NestJS Summit',
+      description: 'Descrição completa',
+      coverImageUrl: 'https://image.com',
+      isAgeRestricted: false,
+      requiresDocument: true,
+      eventStartDate: baseDate,
+      eventEndDate: baseDate,
+      locationName: 'Arena',
+      address: 'Rua Principal 123',
+      location: { lat: -23.5, lng: -46.6 },
+      createdAt: baseDate,
      },
     },
    });
@@ -79,9 +102,8 @@ describe('TicketMapper', () => {
 
    expect(result.id).toBe('ticket-999');
    expect(result.attendeeName).toBeNull();
-   expect(result.user.id).toBeUndefined();
-   expect(result.user.email).toBeUndefined();
-   expect(result.ticketType.event).toBeUndefined();
+   expect(result.user).toBeUndefined();
+   expect(result.ticketType?.event).toBeUndefined();
   });
  });
 
@@ -97,10 +119,10 @@ describe('TicketMapper', () => {
    expect(result).toHaveLength(2);
    expect(result[0].id).toBe('t-1');
    expect(result[0].attendeeName).toBe('João');
-   expect(result[0].ticketType.name).toBe('VIP');
+   expect(result[0].ticketType?.name).toBe('VIP');
    expect(result[1].id).toBe('t-2');
    expect(result[1].attendeeName).toBe('Maria');
-   expect(result[1].ticketType.name).toBe('Pista');
+   expect(result[1].ticketType?.name).toBe('Pista');
   });
 
   it('deve retornar um array vazio se receber um array vazio', () => {

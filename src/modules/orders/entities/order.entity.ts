@@ -24,6 +24,9 @@ export class Order {
   @Column({ unique: true, name: 'stripe_session_id', nullable: true })
   stripeSessionId: string;
 
+  @Column({ nullable: true })
+  checkoutUrl: string;
+
   @Column({
     type: 'enum',
     enum: OrderStatus,

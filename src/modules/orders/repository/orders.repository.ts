@@ -23,13 +23,14 @@ export class OrdersRepository extends BaseRepository<Order> {
     return await repo.save(order);
   }
 
-  async updateSessionId(
+  async updateStripeData(
     orderId: string,
     sessionId: string,
+    checkoutUrl: string,
     manager?: EntityManager,
   ): Promise<void> {
     const repo = manager ? manager.getRepository(Order) : this.ordersRepo;
-    await repo.update(orderId, { stripeSessionId: sessionId });
+    await repo.update(orderId, { stripeSessionId: sessionId, checkoutUrl });
   }
 
   async findBySessionId(sessionId: string): Promise<Order | null> {
