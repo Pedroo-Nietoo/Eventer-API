@@ -6,6 +6,7 @@ import {
 import { UserRole } from '@common/enums/role.enum';
 import { EventsRepository } from '@events/repository/events.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 
 @Injectable()
 export class DeleteEventUseCase {
@@ -34,7 +35,9 @@ export class DeleteEventUseCase {
       this.cacheService.del(`events:slug:${event.slug}`),
       this.cacheService.delByPattern('events:list:*'),
       this.cacheService.delByPattern('events:organizer:*'),
-      this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.delByPattern(
+        TICKET_TYPE_CACHE_KEYS.listByEventPattern(id),
+      ),
     ]);
   }
 }

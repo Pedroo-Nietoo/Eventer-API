@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsString,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsDateString,
@@ -39,19 +40,21 @@ export class CreateEventDto {
   @IsDateString()
   eventStartDate!: Date;
 
-  @ApiPropertyOptional({ example: '2026-12-31T23:59:00Z' })
-  @IsDateString()
-  @IsOptional()
+  @ApiProperty({ example: '2026-12-31T23:59:00Z' })
+  @IsDateString(
+    {},
+    { message: 'A data de término do evento deve ser uma data ISO válida.' },
+  )
   eventEndDate!: Date;
 
-  @ApiPropertyOptional({ example: 'Centro Multiuso' })
-  @IsString()
-  @IsOptional()
+  @ApiProperty({ example: 'Centro Multiuso' })
+  @IsString({ message: 'O nome do local deve ser um texto.' })
+  @IsNotEmpty({ message: 'O nome do local é obrigatório.' })
   locationName!: string;
 
-  @ApiPropertyOptional({ example: 'Rua das Flores, 123' })
-  @IsString()
-  @IsOptional()
+  @ApiProperty({ example: 'Rua das Flores, 123' })
+  @IsString({ message: 'O endereço deve ser um texto.' })
+  @IsNotEmpty({ message: 'O endereço é obrigatório.' })
   address!: string;
 
   @ApiProperty({ example: -23.55052 })

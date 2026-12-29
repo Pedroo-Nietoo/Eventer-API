@@ -27,6 +27,10 @@ import { FindEventBySlugUseCase } from '@events/use-cases/find-event-by-slug.use
 import { UpdateEventUseCase } from '@events/use-cases/update-event.usecase';
 import { DeleteEventUseCase } from '@events/use-cases/delete-event.usecase';
 import { CreateEventDto } from '@events/dto/create-event.dto';
+import {
+  DEFAULT_NEARBY_RADIUS_METERS,
+  FindNearbyEventsDto,
+} from '@events/dto/find-nearby-events.dto';
 import { UpdateEventDto } from '@events/dto/update-event.dto';
 import { ListOrganizerEventsUseCase } from '@events/use-cases/list-organizer-events.usecase';
 
@@ -57,12 +61,12 @@ export class EventsController {
 
   @Doc.FindNearby()
   @Get('nearby')
-  getNearby(
-    @Query('lat') lat: string,
-    @Query('lng') lng: string,
-    @Query('radius') radius: string,
-  ) {
-    return this.findNearbyEventsUseCase.execute(+lat, +lng, +radius);
+  getNearby(@Query() query: FindNearbyEventsDto) {
+    return this.findNearbyEventsUseCase.execute(
+      query.lat,
+      query.lng,
+      query.radius ?? DEFAULT_NEARBY_RADIUS_METERS,
+    );
   }
 
   @Doc.FindAll()

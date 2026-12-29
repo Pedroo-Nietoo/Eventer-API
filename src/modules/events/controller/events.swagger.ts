@@ -68,18 +68,19 @@ export const SwaggerEventController = {
       ApiQuery({
         name: 'radius',
         type: Number,
-        description: 'Raio em metros',
+        required: false,
+        description: 'Raio de busca em metros (padrão: 5000, máximo: 500000)',
         example: 5000,
       }),
       ApiOkResponse({
         description: 'Eventos próximos recuperados com sucesso.',
         type: [EventResponseDto],
       }),
+      ApiBadRequestResponse({
+        description: 'Parâmetros de busca inválidos (lat, lng ou radius).',
+      }),
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
-      }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -138,9 +139,6 @@ export const SwaggerEventController = {
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
       }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
-      }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
       }),
@@ -157,9 +155,6 @@ export const SwaggerEventController = {
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
       }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
-      }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
       }),
@@ -174,9 +169,6 @@ export const SwaggerEventController = {
       }),
       ApiUnauthorizedResponse({
         description: 'Acesso negado. Autenticação necessária.',
-      }),
-      ApiForbiddenResponse({
-        description: 'Acesso negado. Sem permissão para acessar o recurso.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -227,6 +219,9 @@ export const SwaggerEventController = {
         },
       }),
       ApiNotFoundResponse({ description: 'Organizador não encontrado.' }),
+      ApiUnauthorizedResponse({
+        description: 'Acesso negado. Autenticação necessária.',
+      }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
       }),

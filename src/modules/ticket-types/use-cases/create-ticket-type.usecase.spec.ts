@@ -41,7 +41,7 @@ describe('CreateTicketTypeUseCase', () => {
 
   const result = await useCase.execute(mockDto, 'user-1', UserRole.EVENT_CREATOR);
 
-  expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:list:*');
+  expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:event:123:*');
   expect(mockCacheService.del).toHaveBeenCalledWith('events:id:123');
   expect(mockCacheService.del).toHaveBeenCalledWith('events:slug:evento-teste');
   expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');

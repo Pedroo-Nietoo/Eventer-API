@@ -53,9 +53,19 @@ describe('UpdateTicketTypeUseCase', () => {
 
     expect(mockManager.save).toHaveBeenCalled();
     expect(mockCacheService.del).toHaveBeenCalledWith('ticket-types:id:1');
-    expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:list:*');
+    expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:event:event-1:*');
     expect(mockCacheService.del).toHaveBeenCalledWith('events:id:event-1');
     expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');
+  });
+
+  it('deve usar fallback ticket-types:event:* quando eventId não estiver presente na resposta', async () => {
+    mockQueryBuilder.getOne.mockResolvedValueOnce({ ...mockTicketType });
+    mockManager.save.mockImplementationOnce((val) => Promise.resolve(val));
+    jest.spyOn(TicketTypeMapper, 'toResponse').mockReturnValueOnce({ id: '1' } as any);
+
+    await useCase.execute('1', { name: 'Sem Evento' }, 'user-1', UserRole.EVENT_CREATOR);
+
+    expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:event:*');
   });
 
   it('deve atualizar o estoque com sucesso se o usuário não for dono, mas for ADMIN', async () => {

@@ -1,4 +1,5 @@
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 import {
   BadRequestException,
   ForbiddenException,
@@ -58,8 +59,10 @@ export class DeleteTicketTypeUseCase {
     }
 
     await Promise.all([
-      this.cacheService.del(`ticket-types:id:${id}`),
-      this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.del(TICKET_TYPE_CACHE_KEYS.byId(id)),
+      this.cacheService.delByPattern(
+        TICKET_TYPE_CACHE_KEYS.listByEventPattern(ticketType.event.id),
+      ),
       this.cacheService.del(`events:id:${ticketType.event.id}`),
       this.cacheService.del(`events:slug:${ticketType.event.slug}`),
       this.cacheService.delByPattern('events:list:*'),

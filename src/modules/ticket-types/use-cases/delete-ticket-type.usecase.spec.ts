@@ -27,7 +27,7 @@ describe('DeleteTicketTypeUseCase', () => {
 
  const mockTicketType = {
   id: '1', totalQuantity: 100, availableQuantity: 100,
-  event: { organizerId: 'user-1' }
+  event: { id: 'event-1', slug: 'evento-1', organizerId: 'user-1' }
  };
 
  it('deve excluir o lote e invalidar o cache se for o dono', async () => {
@@ -37,7 +37,11 @@ describe('DeleteTicketTypeUseCase', () => {
   await useCase.execute('1', 'user-1', UserRole.EVENT_CREATOR);
 
   expect(mockTicketTypesRepository.softDelete).toHaveBeenCalledWith('1');
-  expect(mockCacheService.del).toHaveBeenCalled();
+  expect(mockCacheService.del).toHaveBeenCalledWith('ticket-types:id:1');
+  expect(mockCacheService.delByPattern).toHaveBeenCalledWith('ticket-types:event:event-1:*');
+  expect(mockCacheService.del).toHaveBeenCalledWith('events:id:event-1');
+  expect(mockCacheService.del).toHaveBeenCalledWith('events:slug:evento-1');
+  expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');
  });
 
  it('deve excluir o lote se não for o dono, mas for ADMIN', async () => {

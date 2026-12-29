@@ -6,6 +6,7 @@ import { TicketTypeMapper } from '@ticket-types/mappers/ticket-type.mapper';
 import { TicketTypeResponseDto } from '@ticket-types/dto/ticket-type-response.dto';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 
 @Injectable()
 export class ListTicketTypesUseCase {
@@ -21,7 +22,7 @@ export class ListTicketTypesUseCase {
   ): Promise<PaginatedResponse<TicketTypeResponseDto>> {
     const { page = 1, limit = 20 } = paginationDto;
 
-    const cacheKey = `ticket-types:event:${eventId}:${page}:${limit}`;
+    const cacheKey = TICKET_TYPE_CACHE_KEYS.listByEvent(eventId, page, limit);
     const cachedData =
       await this.cacheService.get<PaginatedResponse<TicketTypeResponseDto>>(
         cacheKey,
