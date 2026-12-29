@@ -73,7 +73,10 @@ describe('TicketsController (e2e)', () => {
         title: 'Evento Teste',
         slug: 'evento-teste-' + Date.now(),
         description: 'Desc',
-        eventDate: new Date(Date.now() - 86400000),
+        eventStartDate: new Date(Date.now() - 86400000),
+        eventEndDate: new Date(Date.now() + 86400000),
+        locationName: 'Centro de Eventos',
+        address: 'Av. Paulista, 1000',
         organizer: { id: userId },
         location: {
           type: 'Point',

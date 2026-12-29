@@ -29,6 +29,7 @@ describe('OrdersController (e2e)', () => {
         url: 'https://checkout.stripe.com/c/pay/mocked_session',
       })),
       constructEvent: jest.fn().mockReturnValue({
+        id: 'evt_mock_123',
         type: 'checkout.session.completed',
         data: {
           object: {
@@ -122,7 +123,10 @@ describe('OrdersController (e2e)', () => {
         title: `Evento ${uniqueSuffix}`,
         slug: `evento-pedido-${uniqueSuffix}`,
         description: 'Desc',
-        eventDate: new Date(Date.now() + 86400000),
+        eventStartDate: new Date(Date.now() + 86400000),
+        eventEndDate: new Date(Date.now() + 172800000),
+        locationName: 'Centro de Eventos',
+        address: 'Av. Paulista, 1000',
         organizer: { id: userId },
         location: { type: 'Point', coordinates: [-46.6562, -23.5614] },
       })
@@ -249,7 +253,7 @@ describe('OrdersController (e2e)', () => {
       expect(queueSpy).toHaveBeenCalledWith(
         'complete-order-job',
         { orderId: '00000000-0000-0000-0000-000000000000' },
-        expect.any(Object),
+        expect.objectContaining({ jobId: 'stripe-evt_mock_123' }),
       );
     });
   });
