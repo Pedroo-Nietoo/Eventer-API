@@ -16,6 +16,7 @@ import { TicketResponseDto } from '@tickets/dto/ticket-response.dto';
 import { UserRole } from '@common/enums/role.enum';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 
 @Injectable()
 export class UpdateTicketUseCase {
@@ -216,12 +217,16 @@ export class UpdateTicketUseCase {
     ticketTypesToInvalidate: Set<string>,
     eventId?: string,
   ): Promise<void> {
+    const listPattern = eventId
+      ? TICKET_TYPE_CACHE_KEYS.listByEventPattern(eventId)
+      : TICKET_TYPE_CACHE_KEYS.allListsPattern;
+
     const invalidationPromises = Array.from(ticketTypesToInvalidate).map(
-      (ttId) => this.cacheService.del(`ticket-types:id:${ttId}`),
+      (ttId) => this.cacheService.del(TICKET_TYPE_CACHE_KEYS.byId(ttId)),
     );
 
     invalidationPromises.push(
-      this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.delByPattern(listPattern),
       this.cacheService.delByPattern('events:list:*'),
     );
 
