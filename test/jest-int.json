@@ -10,7 +10,12 @@
  "transform": {
   "^.+\\.(t|j)s$": "ts-jest"
  },
+ "transformIgnorePatterns": [
+  "/node_modules/(?!(@paralleldrive/cuid2|uuid|@noble)/)"
+ ],
  "moduleNameMapper": {
+  "^@services/(.*)$": "<rootDir>/src/services/$1",
+  "^@config/(.*)$": "<rootDir>/src/config/$1",
   "^@events/(.*)$": "<rootDir>/src/modules/events/$1",
   "^@users/(.*)$": "<rootDir>/src/modules/users/$1",
   "^@orders/(.*)$": "<rootDir>/src/modules/orders/$1",

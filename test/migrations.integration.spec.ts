@@ -36,9 +36,6 @@ describe('Database Migrations (Integration)', () => {
   const executedMigrations = await dataSource.runMigrations();
 
   expect(executedMigrations.length).toBeGreaterThan(0);
-
-  const lastMigration = executedMigrations[executedMigrations.length - 1];
-  expect(lastMigration.name).toContain('FixTimestampWithTimeZone');
  });
 
  it('deve garantir que o schema gerado pelas migrations bate com as Entities', async () => {

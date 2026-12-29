@@ -1,4 +1,4 @@
-name: Workflow Sandbox
+name: CI/CD Pipeline
 
 on:
   push:
@@ -81,13 +81,59 @@ jobs:
           path: coverage/
           retention-days: 1
 
+  integration:
+    name: Integration Tests
+    needs: build
+    if: github.event_name != 'workflow_dispatch' || inputs.action == 'Build & Test' || inputs.action == 'Deploy'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: events_test_db
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d events_test_db"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Run Integration Tests
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5433
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          DB_DATABASE: events_test_db
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+        run: npm run test:int
+
   security:
     name: Security & Quality Scans
     needs: [build, test]
     if: |
       always() &&
       needs.build.result == 'success' &&
-      (needs.test.result == 'success' || needs.test.result == 'failure' || needs.test.result == 'skipped') &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
       (github.event_name != 'workflow_dispatch' || inputs.enable_sonar == true)
     runs-on: ubuntu-latest
     steps:
@@ -96,14 +142,14 @@ jobs:
           fetch-depth: 0
 
       - name: Download Coverage Artifact
-        if: needs.test.result == 'success' || needs.test.result == 'failure'
+        if: needs.test.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: coverage-report
           path: coverage/
 
       - name: SonarQube Scan
-        uses: sonarsource/sonarqube-scan-action@master
+        uses: sonarsource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
@@ -119,7 +165,7 @@ jobs:
 
       - name: SonarQube Quality Gate Check
         id: sonarqube-quality-gate-check
-        uses: sonarsource/sonarqube-quality-gate-action@master
+        uses: sonarsource/sonarqube-quality-gate-action@v1
         timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -187,7 +233,7 @@ jobs:
             exit 1
           fi
 
-      - name: Deploy Summary (Sucess)
+      - name: Deploy Summary (Success)
         if: success()
         run: |
           echo "### ✅ Deploy Concluído com Sucesso!" >> $GITHUB_STEP_SUMMARY

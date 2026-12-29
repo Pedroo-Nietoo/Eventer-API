@@ -49,6 +49,9 @@ lerna-debug.log*
 .temp
 .tmp
 
+# Puppeteer browser cache
+.cache/
+
 # Runtime data
 pids
 *.pid

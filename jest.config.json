@@ -20,7 +20,6 @@
   "!**/*.entity.ts",
   "!**/*.enum.ts",
   "!**/*.decorator.ts",
-  "!**/*.config.ts",
   "!**/*.mock.ts",
   "!**/*.swagger.ts",
   "!**/seed.ts",
