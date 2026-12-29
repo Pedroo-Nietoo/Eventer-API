@@ -3,7 +3,8 @@ FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
+    HUSKY=0
 
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -18,7 +19,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    HUSKY=0
 
 # Install Chromium and minimal runtime dependencies for Puppeteer PDF generation
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -36,7 +38,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libexpat1 \
     libfontconfig1 \
     libgbm1 \
-    libgcc1 \
+    libgcc-s1 \
     libglib2.0-0 \
     libgtk-3-0 \
     libnspr4 \

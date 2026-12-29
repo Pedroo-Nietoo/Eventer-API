@@ -78,7 +78,7 @@ sequenceDiagram
   alt checkout.session.completed
     API->>Queue: add("complete-order-job", jobId)
     Queue->>DB: Mark order PAID & create tickets
-    Queue->>Mail: add("send-ticket-email-job")
+    Queue->>Mail: add("send-tickets-email")
     Mail->>Mail: Render PDF & send email
   else checkout.session.expired
     API->>Queue: add("expire-order-job", jobId)
@@ -174,7 +174,7 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
-CI checks (lint, build, unit, integration, and e2e tests) are defined in `.github/workflows/ci.yml`.
+CI checks (lint, build, unit, and integration tests) are defined in `.github/workflows/ci.yml`.
 
 ### Documentation
 The project has two different documentations:
