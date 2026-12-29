@@ -26,7 +26,7 @@ export const SwaggerUploadController = {
           properties: {
             presignedUrl: {
               type: 'string',
-              description: 'URL base do S3 para fazer o POST do ficheiro.',
+              description: 'URL base do S3 para fazer o POST do arquivo.',
               example: 'https://eventer-api-bucket.s3.us-east-1.amazonaws.com',
             },
             fields: {
@@ -37,7 +37,7 @@ export const SwaggerUploadController = {
             finalUrl: {
               type: 'string',
               description:
-                'URL pública final do ficheiro via CloudFront (Envie isto para o backend criar o evento/perfil).',
+                'URL pública final do arquivo via CloudFront (Envie isto para o backend criar o evento/perfil).',
               example: 'https://cdn.eventerapi.com/events/1234abcd.jpeg',
             },
           },

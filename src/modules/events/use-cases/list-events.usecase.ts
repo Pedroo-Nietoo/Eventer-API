@@ -34,8 +34,10 @@ export class ListEventsUseCase {
 
     const skip = (page - 1) * limit;
 
-    const events = await this.eventsRepository.findAll(skip, limit, q);
-    const total = await this.eventsRepository.count(q);
+    const [events, total] = await Promise.all([
+      this.eventsRepository.findAll(skip, limit, q),
+      this.eventsRepository.count(q),
+    ]);
 
     const response = {
       data: EventMapper.toResponseList(events),
