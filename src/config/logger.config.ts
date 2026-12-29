@@ -16,16 +16,30 @@ interface LogInfo {
 export const loggerConfigAsync: WinstonModuleAsyncOptions = {
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => {
-    return {
-      transports: [
-        new winston.transports.Console({
-          format: winston.format.combine(
-            winston.format.timestamp(),
-            nestWinstonUtilities.format.nestLike('Eventer API', {
-              colors: true,
-            }),
-          ),
-        }),
+    const isCloudWatchSilent =
+      configService.get<string>('AWS_CLOUDWATCH_SILENT') === 'true';
+    const awsRegion = configService.get<string>('AWS_REGION');
+    const awsAccessKeyId = configService.get<string>('AWS_ACCESS_KEY_ID');
+    const awsSecretAccessKey = configService.get<string>(
+      'AWS_SECRET_ACCESS_KEY',
+    );
+    const hasAwsCredentials = Boolean(
+      awsRegion && awsAccessKeyId && awsSecretAccessKey,
+    );
+
+    const transports: winston.transport[] = [
+      new winston.transports.Console({
+        format: winston.format.combine(
+          winston.format.timestamp(),
+          nestWinstonUtilities.format.nestLike('Eventer API', {
+            colors: true,
+          }),
+        ),
+      }),
+    ];
+
+    if (!isCloudWatchSilent && hasAwsCredentials) {
+      transports.push(
         new CloudWatchTransport({
           name: 'CloudWatch',
           logGroupName:
@@ -34,20 +48,15 @@ export const loggerConfigAsync: WinstonModuleAsyncOptions = {
           logStreamName: `api-${configService.get<string>('NODE_ENV') || 'development'}`,
           retentionInDays:
             Number(configService.get('AWS_CLOUDWATCH_LOG_RETENTION_DAYS')) || 1,
-          silent: configService.get<string>('AWS_CLOUDWATCH_SILENT') === 'true',
           errorHandler: (err: unknown) => {
             console.error('Erro no CloudWatch:', err);
           },
           uploadRate: 1000,
           awsOptions: {
-            region: configService.get<string>('AWS_REGION'),
+            region: awsRegion,
             credentials: {
-              accessKeyId: configService.get<string>(
-                'AWS_ACCESS_KEY_ID',
-              ) as string,
-              secretAccessKey: configService.get<string>(
-                'AWS_SECRET_ACCESS_KEY',
-              ) as string,
+              accessKeyId: awsAccessKeyId as string,
+              secretAccessKey: awsSecretAccessKey as string,
             },
           },
 
@@ -76,7 +85,9 @@ export const loggerConfigAsync: WinstonModuleAsyncOptions = {
             return JSON.stringify(finalLog);
           },
         }),
-      ],
-    };
+      );
+    }
+
+    return { transports };
   },
 };

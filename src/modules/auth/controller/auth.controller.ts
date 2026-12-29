@@ -15,7 +15,6 @@ import { LoginUseCase } from '@auth/use-cases/login.usecase';
 import { LogoutUseCase } from '@auth/use-cases/logout.usecase';
 import { RefreshTokenUseCase } from '@auth/use-cases/refresh-token.usecase';
 import { type AuthenticatedUser } from '@common/decorators/current-user.decorator';
-import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { RefreshTokenDto } from '@auth/dto/refresh-token.dto';
 
 @Doc.Main()
@@ -45,7 +44,6 @@ export class AuthController {
   }
 
   @Doc.Logout()
-  @UseGuards(JwtAuthGuard)
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@Request() req: ExpressRequest) {

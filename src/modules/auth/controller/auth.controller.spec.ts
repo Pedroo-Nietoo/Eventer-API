@@ -3,7 +3,6 @@ import { AuthController } from './auth.controller';
 import { LoginUseCase } from '@auth/use-cases/login.usecase';
 import { LogoutUseCase } from '@auth/use-cases/logout.usecase';
 import { RefreshTokenUseCase } from '@auth/use-cases/refresh-token.usecase';
-import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -32,10 +31,7 @@ describe('AuthController', () => {
           useValue: mockRefreshTokenUseCase,
         },
       ],
-    })
-      .overrideGuard(JwtAuthGuard)
-      .useValue({ canActivate: jest.fn().mockReturnValue(true) })
-      .compile();
+    }).compile();
 
     controller = module.get<AuthController>(AuthController);
     loginUseCase = module.get<LoginUseCase>(LoginUseCase);

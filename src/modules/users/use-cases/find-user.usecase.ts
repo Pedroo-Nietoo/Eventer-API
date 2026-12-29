@@ -33,6 +33,7 @@ export class FindUserUseCase {
       );
     }
 
-    return UserMapper.toResponse(user);
+    const includeEmail = isSelf || isAdmin;
+    return UserMapper.toResponse(user, { includeEmail });
   }
 }

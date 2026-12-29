@@ -20,10 +20,11 @@ export class ListUsersUseCase {
     const { page = 1, limit = 20 } = paginationDto;
     const skip = (page - 1) * limit;
 
-    const whereOptions: FindOptionsWhere<User> =
-      currentUser.role === UserRole.ADMIN
-        ? {}
-        : { role: UserRole.EVENT_CREATOR };
+    const isAdmin = currentUser.role === UserRole.ADMIN;
+
+    const whereOptions: FindOptionsWhere<User> = isAdmin
+      ? {}
+      : { role: UserRole.EVENT_CREATOR };
 
     const [users, total] = await this.usersRepository.findPaginated(
       skip,
@@ -31,8 +32,16 @@ export class ListUsersUseCase {
       whereOptions,
     );
 
+    const data = isAdmin
+      ? UserMapper.toResponseList(users)
+      : users.map((user) =>
+          UserMapper.toResponse(user, {
+            includeEmail: user.id === currentUser.id,
+          }),
+        );
+
     return {
-      data: UserMapper.toResponseList(users),
+      data,
       meta: {
         totalItems: total,
         itemCount: users.length,

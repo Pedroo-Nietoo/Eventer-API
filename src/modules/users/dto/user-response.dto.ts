@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UserResponseDto {
   @ApiProperty({ example: '3869a378-d6d3-43af-afdf-19df31e5392d' })
@@ -7,8 +7,12 @@ export class UserResponseDto {
   @ApiProperty({ example: 'johndoe' })
   username: string;
 
-  @ApiProperty({ example: 'john@example.com' })
-  email: string;
+  @ApiPropertyOptional({
+    example: 'john@example.com',
+    description:
+      'Omitido em perfis públicos de EVENT_CREATOR quando o solicitante não é o próprio usuário nem ADMIN.',
+  })
+  email?: string;
 
   @ApiProperty({ example: 'https://avatar.com/user.png', nullable: true })
   profilePicture: string;

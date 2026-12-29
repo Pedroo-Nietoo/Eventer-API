@@ -54,6 +54,22 @@ describe('LocalStrategy', () => {
    expect(result).toEqual(mockValidatedUser);
   });
 
+  it('deve normalizar o e-mail para lowercase e sem espaços antes de validar', async () => {
+   const mockValidatedUser = {
+    id: 'uuid-123',
+    username: 'pedronieto',
+    email: email,
+    role: 'USER',
+   };
+
+   mockValidateUserUseCase.execute.mockResolvedValueOnce(mockValidatedUser);
+
+   const result = await strategy.validate('  PEDRO@Test.COM  ', password);
+
+   expect(validateUserUseCase.execute).toHaveBeenCalledWith(email, password);
+   expect(result).toEqual(mockValidatedUser);
+  });
+
   it('deve lançar UnauthorizedException quando as credenciais forem inválidas (null)', async () => {
    mockValidateUserUseCase.execute.mockResolvedValueOnce(null);
 

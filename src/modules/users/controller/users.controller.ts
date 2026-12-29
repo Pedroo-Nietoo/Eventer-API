@@ -10,7 +10,6 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
 import { PaginationDto } from '@common/dtos/pagination.dto';
 import { Public } from '@common/decorators/public.decorator';
@@ -22,14 +21,12 @@ import { UpdateUserUseCase } from '@users/use-cases/update-user.usecase';
 import { ListUsersUseCase } from '@users/use-cases/list-users.usecase';
 import { DeleteUserUseCase } from '@users/use-cases/delete-user.usecase';
 import { SwaggerUserController as Doc } from './users.swagger';
-import { RolesGuard } from '@common/guards/roles.guard';
 import {
   CurrentUser,
   type AuthenticatedUser,
 } from '@common/decorators/current-user.decorator';
 
 @Doc.Main()
-@UseGuards(RolesGuard)
 @Controller('users')
 export class UsersController {
   constructor(

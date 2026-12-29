@@ -16,11 +16,17 @@ async function bootstrap() {
 
   setupGlobals(app);
 
-  setupSwagger(app);
+  if (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.ENABLE_SWAGGER === 'true'
+  ) {
+    setupSwagger(app);
+  }
 
   await app.listen(configService.get<number>('PORT') || 3000);
 }
 
 bootstrap().catch((err) => {
   console.error('Erro fatal ao iniciar a aplicação:', err);
+  process.exit(1);
 });
