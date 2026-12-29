@@ -146,7 +146,11 @@ describe('OrdersController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .post('/orders')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ ticketTypeId, quantity: 2 })
+        .send({
+          ticketTypeId,
+          quantity: 2,
+          attendees: ['Participante 1', 'Participante 2'],
+        })
         .expect(201);
 
       expect(response.body).toHaveProperty('orderId');
@@ -159,7 +163,11 @@ describe('OrdersController (e2e)', () => {
       await request(app.getHttpServer())
         .post('/orders')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ ticketTypeId, quantity: 150 })
+        .send({
+          ticketTypeId,
+          quantity: 150,
+          attendees: Array.from({ length: 150 }, (_, i) => `Participante ${i + 1}`),
+        })
         .expect(400);
     });
   });
@@ -169,7 +177,11 @@ describe('OrdersController (e2e)', () => {
       await request(app.getHttpServer())
         .post('/orders')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ ticketTypeId, quantity: 1 });
+        .send({
+          ticketTypeId,
+          quantity: 1,
+          attendees: ['Participante 1'],
+        });
 
       const response = await request(app.getHttpServer())
         .get('/orders')
@@ -184,7 +196,11 @@ describe('OrdersController (e2e)', () => {
       const createRes = await request(app.getHttpServer())
         .post('/orders')
         .set('Authorization', `Bearer ${accessToken}`)
-        .send({ ticketTypeId, quantity: 1 });
+        .send({
+          ticketTypeId,
+          quantity: 1,
+          attendees: ['Participante 1'],
+        });
 
       const id = createRes.body.orderId;
 
@@ -203,7 +219,17 @@ describe('OrdersController (e2e)', () => {
       const createRes = await request(app.getHttpServer())
         .post('/orders')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ ticketTypeId, quantity: 5 });
+        .send({
+          ticketTypeId,
+          quantity: 5,
+          attendees: [
+            'Participante 1',
+            'Participante 2',
+            'Participante 3',
+            'Participante 4',
+            'Participante 5',
+          ],
+        });
 
       const orderId = createRes.body.orderId;
 
@@ -223,7 +249,11 @@ describe('OrdersController (e2e)', () => {
       const createRes = await request(app.getHttpServer())
         .post('/orders')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ ticketTypeId, quantity: 1 });
+        .send({
+          ticketTypeId,
+          quantity: 1,
+          attendees: ['Participante 1'],
+        });
 
       const orderId = createRes.body.orderId;
 

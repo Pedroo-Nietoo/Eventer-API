@@ -90,7 +90,13 @@ describe('UsersController (e2e)', () => {
           .send(createUserDto)
           .expect(201);
 
-        expect(response.body.role).toBe(UserRole.USER);
+        expect(response.body.role).toBeUndefined();
+
+        const [createdUser] = await dataSource.query(
+          'SELECT role FROM "users" WHERE id = $1',
+          [response.body.id],
+        );
+        expect(createdUser.role).toBe(UserRole.USER);
       });
     });
   });
@@ -213,7 +219,7 @@ describe('UsersController (e2e)', () => {
       it('Deve deletar o usuário com sucesso (Soft Delete / 204 No Content)', async () => {
         await request(app.getHttpServer())
           .delete(`/users/${authUserId}`)
-          .set('Authorization', `Bearer ${adminToken}`)
+          .set('Authorization', `Bearer ${accessToken}`)
           .expect(204);
 
         await request(app.getHttpServer())
