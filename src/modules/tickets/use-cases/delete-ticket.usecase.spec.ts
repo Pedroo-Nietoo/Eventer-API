@@ -16,6 +16,7 @@ import { CacheService } from '@infra/redis/services/cache.service';
 
 describe('DeleteTicketUseCase', () => {
   let useCase: DeleteTicketUseCase;
+  let warnSpy: jest.SpyInstance;
 
   const mockQueryRunner = {
     connect: jest.fn(),
@@ -54,6 +55,7 @@ describe('DeleteTicketUseCase', () => {
 
     useCase = module.get<DeleteTicketUseCase>(DeleteTicketUseCase);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -103,7 +105,7 @@ describe('DeleteTicketUseCase', () => {
       expect(mockQueryRunner.commitTransaction).not.toHaveBeenCalled();
     });
 
-    it('não deve chamar rollbackTransaction se a invalidação de cache falhar após o commit', async () => {
+    it('deve concluir com sucesso e não chamar rollbackTransaction se a invalidação de cache falhar após o commit', async () => {
       mockQueryRunner.manager.findOne.mockResolvedValueOnce(mockTicket);
       mockQueryRunner.manager.update.mockResolvedValueOnce({ affected: 1 });
       mockCacheService.delByPattern.mockRejectedValueOnce(
@@ -112,11 +114,12 @@ describe('DeleteTicketUseCase', () => {
 
       await expect(
         useCase.execute(ticketId, userId, UserRole.USER),
-      ).rejects.toThrow('Redis down');
+      ).resolves.toBeUndefined();
 
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
       expect(mockQueryRunner.rollbackTransaction).not.toHaveBeenCalled();
       expect(mockQueryRunner.release).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalled();
     });
 
     it('deve lançar ForbiddenException se não for dono, organizador ou ADMIN', async () => {

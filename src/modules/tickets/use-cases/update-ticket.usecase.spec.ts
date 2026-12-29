@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UpdateTicketUseCase } from './update-ticket.usecase';
 import { DataSource } from 'typeorm';
-import { TicketStatus } from '@tickets/entities/ticket.entity';
+import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -16,6 +16,7 @@ import { CacheService } from '@infra/redis/services/cache.service';
 
 describe('UpdateTicketUseCase', () => {
   let useCase: UpdateTicketUseCase;
+  let warnSpy: jest.SpyInstance;
 
   const mockQueryRunner = {
     connect: jest.fn(),
@@ -55,6 +56,7 @@ describe('UpdateTicketUseCase', () => {
 
     useCase = module.get<UpdateTicketUseCase>(UpdateTicketUseCase);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -74,9 +76,16 @@ describe('UpdateTicketUseCase', () => {
       },
     });
 
-    it('deve atualizar com sucesso se for o organizador do evento', async () => {
+    const mockTicketFetch = (ticket: ReturnType<typeof createMockTicket>) => {
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce({ id: ticket.id })
+        .mockResolvedValueOnce(ticket);
+    };
+
+    it('deve atualizar com sucesso se for o organizador do evento (com pessimistic_write lock)', async () => {
       const ticket = createMockTicket();
-      mockQueryRunner.manager.findOne.mockResolvedValue(ticket);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
       mockQueryRunner.manager.save.mockResolvedValue(ticket);
 
       const result = await useCase.execute(
@@ -86,6 +95,14 @@ describe('UpdateTicketUseCase', () => {
         UserRole.EVENT_CREATOR,
       );
 
+      expect(mockQueryRunner.manager.findOne).toHaveBeenNthCalledWith(
+        1,
+        Ticket,
+        {
+          where: { id: ticketId },
+          lock: { mode: 'pessimistic_write' },
+        },
+      );
       expect(mockQueryRunner.manager.save).toHaveBeenCalled();
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
       expect(mockCacheService.delByPattern).toHaveBeenCalled();
@@ -94,7 +111,8 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve atualizar com sucesso se for ADMIN', async () => {
       const ticket = createMockTicket();
-      mockQueryRunner.manager.findOne.mockResolvedValue(ticket);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
       mockQueryRunner.manager.save.mockResolvedValue(ticket);
 
       const result = await useCase.execute(
@@ -111,7 +129,7 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar ForbiddenException se o próprio comprador (isOwner) tentar alterar status', async () => {
       const ticket = createMockTicket();
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
@@ -129,7 +147,7 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar ForbiddenException se o próprio comprador (isOwner) tentar trocar de lote', async () => {
       const ticket = createMockTicket();
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
@@ -147,7 +165,7 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar ForbiddenException se não for organizador nem ADMIN', async () => {
       const ticket = createMockTicket();
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
@@ -159,9 +177,28 @@ describe('UpdateTicketUseCase', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
+    it('deve permitir USED -> USED no mesmo lote sem alterar estoque', async () => {
+      const ticket = createMockTicket(TicketStatus.USED);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockQueryRunner.manager.save.mockResolvedValue(ticket);
+
+      const result = await useCase.execute(
+        ticketId,
+        { status: TicketStatus.USED, ticketTypeId: 'type-1' },
+        organizerId,
+        UserRole.EVENT_CREATOR,
+      );
+
+      expect(mockTicketTypesRepo.incrementStock).not.toHaveBeenCalled();
+      expect(mockTicketTypesRepo.decrementStock).not.toHaveBeenCalled();
+      expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+      expect(result).toBeDefined();
+    });
+
     it('deve lançar ConflictException ao tentar reativar ingresso USED para VALID', async () => {
       const ticket = createMockTicket(TicketStatus.USED);
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
@@ -179,7 +216,7 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar ConflictException ao tentar cancelar ingresso USED (sem devolver estoque)', async () => {
       const ticket = createMockTicket(TicketStatus.USED);
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
@@ -197,7 +234,7 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar ConflictException ao tentar alterar o lote de um ingresso USED', async () => {
       const ticket = createMockTicket(TicketStatus.USED);
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
@@ -213,32 +250,120 @@ describe('UpdateTicketUseCase', () => {
       expect(mockQueryRunner.manager.save).not.toHaveBeenCalled();
     });
 
-    it('não deve chamar rollbackTransaction se a invalidação de cache falhar após o commit', async () => {
-      const ticket = createMockTicket(TicketStatus.VALID);
-      mockQueryRunner.manager.findOne
-        .mockResolvedValueOnce(ticket)
-        .mockResolvedValueOnce({ ...ticket, status: TicketStatus.CANCELLED });
-      mockCacheService.delByPattern.mockRejectedValueOnce(
-        new Error('Redis down'),
-      );
+    it('deve lançar ConflictException ao tentar marcar ingresso CANCELLED como USED', async () => {
+      const ticket = createMockTicket(TicketStatus.CANCELLED);
+      mockTicketFetch(ticket);
 
       await expect(
         useCase.execute(
           ticketId,
-          { status: TicketStatus.CANCELLED },
+          { status: TicketStatus.USED },
           organizerId,
           UserRole.EVENT_CREATOR,
         ),
-      ).rejects.toThrow('Redis down');
+      ).rejects.toThrow(ConflictException);
 
+      expect(mockTicketTypesRepo.incrementStock).not.toHaveBeenCalled();
+      expect(mockTicketTypesRepo.decrementStock).not.toHaveBeenCalled();
+      expect(mockQueryRunner.manager.save).not.toHaveBeenCalled();
+    });
+
+    it('deve ajustar estoque apenas uma vez em VALID -> CANCELLED com troca de lote A -> B', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+      const newTicketType = {
+        id: 'type-2',
+        price: 150,
+        event: { id: 'event-1' },
+      };
+
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(newTicketType)
+        .mockResolvedValueOnce({
+          ...ticket,
+          status: TicketStatus.CANCELLED,
+          ticketType: newTicketType,
+        });
+
+      await useCase.execute(
+        ticketId,
+        { status: TicketStatus.CANCELLED, ticketTypeId: 'type-2' },
+        organizerId,
+        UserRole.EVENT_CREATOR,
+      );
+
+      expect(mockTicketTypesRepo.incrementStock).toHaveBeenCalledTimes(1);
+      expect(mockTicketTypesRepo.incrementStock).toHaveBeenCalledWith(
+        'type-1',
+        1,
+        mockQueryRunner.manager,
+      );
+      expect(mockTicketTypesRepo.decrementStock).not.toHaveBeenCalled();
+      expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('deve decrementar apenas o novo lote em CANCELLED -> VALID com troca de lote A -> B', async () => {
+      const ticket = createMockTicket(TicketStatus.CANCELLED);
+      const newTicketType = {
+        id: 'type-2',
+        price: 150,
+        event: { id: 'event-1' },
+      };
+
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce(newTicketType)
+        .mockResolvedValueOnce({
+          ...ticket,
+          status: TicketStatus.VALID,
+          ticketType: newTicketType,
+        });
+
+      await useCase.execute(
+        ticketId,
+        { status: TicketStatus.VALID, ticketTypeId: 'type-2' },
+        organizerId,
+        UserRole.EVENT_CREATOR,
+      );
+
+      expect(mockTicketTypesRepo.incrementStock).not.toHaveBeenCalled();
+      expect(mockTicketTypesRepo.decrementStock).toHaveBeenCalledTimes(1);
+      expect(mockTicketTypesRepo.decrementStock).toHaveBeenCalledWith(
+        'type-2',
+        1,
+        mockQueryRunner.manager,
+      );
+      expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('deve retornar sucesso e não chamar rollbackTransaction se a invalidação de cache falhar após o commit', async () => {
+      const ticket = createMockTicket(TicketStatus.VALID);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce({
+        ...ticket,
+        status: TicketStatus.CANCELLED,
+      });
+      mockCacheService.delByPattern.mockRejectedValueOnce(
+        new Error('Redis down'),
+      );
+
+      const result = await useCase.execute(
+        ticketId,
+        { status: TicketStatus.CANCELLED },
+        organizerId,
+        UserRole.EVENT_CREATOR,
+      );
+
+      expect(result).toBeDefined();
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
       expect(mockQueryRunner.rollbackTransaction).not.toHaveBeenCalled();
       expect(mockQueryRunner.release).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalled();
     });
 
     it('deve reativar um ingresso cancelado diminuindo o estoque', async () => {
       const ticket = createMockTicket(TicketStatus.CANCELLED);
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
       mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
 
       await useCase.execute(
@@ -257,7 +382,7 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar BadRequestException ao tentar reativar sem estoque (affected === 0)', async () => {
       const ticket = createMockTicket(TicketStatus.CANCELLED);
-      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticket);
+      mockTicketFetch(ticket);
 
       mockTicketTypesRepo.decrementStock.mockRejectedValueOnce(
         new BadRequestException('Ingressos insuficientes'),
@@ -289,10 +414,11 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve cancelar um ingresso VALID e incrementar o estoque', async () => {
       const ticket = createMockTicket(TicketStatus.VALID);
-
-      mockQueryRunner.manager.findOne
-        .mockResolvedValueOnce(ticket)
-        .mockResolvedValueOnce({ ...ticket, status: TicketStatus.CANCELLED });
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce({
+        ...ticket,
+        status: TicketStatus.CANCELLED,
+      });
 
       await useCase.execute(
         ticketId,
@@ -317,8 +443,8 @@ describe('UpdateTicketUseCase', () => {
         event: { id: 'event-1' },
       };
 
+      mockTicketFetch(ticket);
       mockQueryRunner.manager.findOne
-        .mockResolvedValueOnce(ticket)
         .mockResolvedValueOnce(newTicketType)
         .mockResolvedValueOnce({ ...ticket, ticketType: newTicketType });
 
@@ -344,10 +470,8 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar NotFoundException se o novo tipo de ingresso não existir', async () => {
       const ticket = createMockTicket(TicketStatus.VALID);
-
-      mockQueryRunner.manager.findOne
-        .mockResolvedValueOnce(ticket)
-        .mockResolvedValueOnce(null);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(null);
 
       await expect(
         useCase.execute(
@@ -362,10 +486,8 @@ describe('UpdateTicketUseCase', () => {
     it('deve lançar BadRequestException se tentar transferir para outro evento', async () => {
       const ticket = createMockTicket(TicketStatus.VALID);
       const newTicketType = { id: 'type-2', event: { id: 'outro-evento' } };
-
-      mockQueryRunner.manager.findOne
-        .mockResolvedValueOnce(ticket)
-        .mockResolvedValueOnce(newTicketType);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(newTicketType);
 
       await expect(
         useCase.execute(
@@ -379,10 +501,8 @@ describe('UpdateTicketUseCase', () => {
 
     it('deve lançar NotFoundException se ingresso sumir do banco após atualização', async () => {
       const ticket = createMockTicket(TicketStatus.VALID);
-
-      mockQueryRunner.manager.findOne
-        .mockResolvedValueOnce(ticket)
-        .mockResolvedValueOnce(null);
+      mockTicketFetch(ticket);
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(null);
 
       await expect(
         useCase.execute(

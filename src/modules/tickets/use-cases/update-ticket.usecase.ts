@@ -49,17 +49,12 @@ export class UpdateTicketUseCase {
 
       this.ensureHasPermission(ticket, userId, role);
 
-      await this.processStatusStockChanges(ticket, dto, queryRunner.manager);
-      await this.processTicketTypeChanges(
+      await this.applyTicketUpdates(
         ticket,
         dto,
         queryRunner.manager,
         ticketTypesToInvalidate,
       );
-
-      if (dto.status) {
-        ticket.status = dto.status;
-      }
 
       await queryRunner.manager.save(ticket);
 
@@ -85,6 +80,16 @@ export class UpdateTicketUseCase {
     manager: EntityManager,
     id: string,
   ): Promise<Ticket> {
+    // Bloqueia apenas a linha de tickets para evitar erro de FOR UPDATE em outer joins no PostgreSQL
+    const lockedTicket = await manager.findOne(Ticket, {
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!lockedTicket) {
+      throw new NotFoundException('Ingresso não encontrado para atualização.');
+    }
+
     const ticket = await manager.findOne(Ticket, {
       where: { id },
       relations: ['ticketType', 'ticketType.event', 'user'],
@@ -112,89 +117,83 @@ export class UpdateTicketUseCase {
     }
   }
 
-  private async processStatusStockChanges(
-    ticket: Ticket,
-    dto: UpdateTicketDto,
-    manager: EntityManager,
-  ): Promise<void> {
-    if (!dto.status || dto.status === ticket.status) return;
-
-    if (ticket.status === TicketStatus.USED) {
-      throw new ConflictException(
-        'Não é possível alterar o status de um ingresso já utilizado.',
-      );
-    }
-
-    if (dto.status === TicketStatus.CANCELLED) {
-      await this.ticketTypesRepository.incrementStock(
-        ticket.ticketType.id,
-        1,
-        manager,
-      );
-    } else if (
-      ticket.status === TicketStatus.CANCELLED &&
-      dto.status === TicketStatus.VALID
-    ) {
-      await this.ticketTypesRepository.decrementStock(
-        ticket.ticketType.id,
-        1,
-        manager,
-      );
-    }
-  }
-
-  private async processTicketTypeChanges(
+  private async applyTicketUpdates(
     ticket: Ticket,
     dto: UpdateTicketDto,
     manager: EntityManager,
     ticketTypesToInvalidate: Set<string>,
   ): Promise<void> {
-    if (!dto.ticketTypeId || dto.ticketTypeId === ticket.ticketType.id) return;
+    const oldStatus = ticket.status;
+    const newStatus = dto.status ?? oldStatus;
+    const oldTicketTypeId = ticket.ticketType.id;
+    const newTicketTypeId = dto.ticketTypeId ?? oldTicketTypeId;
+    const statusChanged = newStatus !== oldStatus;
+    const ticketTypeChanged = newTicketTypeId !== oldTicketTypeId;
 
-    if (ticket.status === TicketStatus.USED) {
+    if (
+      oldStatus === TicketStatus.USED &&
+      (statusChanged || ticketTypeChanged)
+    ) {
       throw new ConflictException(
-        'Não é possível alterar o lote de um ingresso já utilizado.',
+        'Não é possível alterar o status ou o lote de um ingresso já utilizado.',
       );
     }
 
-    if (ticket.status !== TicketStatus.CANCELLED) {
+    if (
+      oldStatus === TicketStatus.CANCELLED &&
+      newStatus === TicketStatus.USED
+    ) {
+      throw new ConflictException(
+        'Não é possível marcar um ingresso cancelado como utilizado.',
+      );
+    }
+
+    if (ticketTypeChanged) {
+      const newTicketType = await manager.findOne(TicketType, {
+        where: { id: newTicketTypeId },
+        relations: ['event'],
+      });
+
+      if (!newTicketType) {
+        throw new NotFoundException(
+          'O novo tipo de ingresso informado não existe.',
+        );
+      }
+
+      if (newTicketType.event.id !== ticket.ticketType.event.id) {
+        throw new BadRequestException(
+          'Não é possível transferir um ingresso para um evento diferente.',
+        );
+      }
+
+      ticketTypesToInvalidate.add(newTicketType.id);
+      ticket.ticketType = { id: newTicketTypeId } as TicketType;
+      ticket.purchasePrice = newTicketType.price;
+    }
+
+    // Ajuste unificado de estoque considerando (oldStatus, oldTicketTypeId) -> (newStatus, newTicketTypeId)
+    const oldHoldsStock = oldStatus !== TicketStatus.CANCELLED;
+    const newHoldsStock = newStatus !== TicketStatus.CANCELLED;
+
+    if (oldHoldsStock && (ticketTypeChanged || !newHoldsStock)) {
       await this.ticketTypesRepository.incrementStock(
-        ticket.ticketType.id,
+        oldTicketTypeId,
         1,
         manager,
       );
     }
 
-    const newTicketType = await manager.findOne(TicketType, {
-      where: { id: dto.ticketTypeId },
-      relations: ['event'],
-    });
-
-    if (!newTicketType) {
-      throw new NotFoundException(
-        'O novo tipo de ingresso informado não existe.',
-      );
-    }
-
-    if (newTicketType.event.id !== ticket.ticketType.event.id) {
-      throw new BadRequestException(
-        'Não é possível transferir um ingresso para um evento diferente.',
-      );
-    }
-
-    ticketTypesToInvalidate.add(newTicketType.id);
-
-    const targetStatus = dto.status || ticket.status;
-    if (targetStatus !== TicketStatus.CANCELLED) {
+    if (newHoldsStock && (ticketTypeChanged || !oldHoldsStock)) {
       await this.ticketTypesRepository.decrementStock(
-        dto.ticketTypeId,
+        newTicketTypeId,
         1,
         manager,
       );
     }
 
-    ticket.ticketType = { id: dto.ticketTypeId } as TicketType;
-    ticket.purchasePrice = newTicketType.price;
+    if (statusChanged) {
+      ticket.status = newStatus;
+    }
   }
 
   private async getUpdatedTicketOrThrow(
@@ -230,7 +229,15 @@ export class UpdateTicketUseCase {
       invalidationPromises.push(this.cacheService.del(`events:id:${eventId}`));
     }
 
-    await Promise.all(invalidationPromises);
+    try {
+      await Promise.all(invalidationPromises);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Erro desconhecido';
+      this.logger.warn(
+        `Falha ao invalidar cache após atualização de ingresso: ${message}`,
+      );
+    }
   }
 
   private handleTransactionError(error: unknown, id: string): never {

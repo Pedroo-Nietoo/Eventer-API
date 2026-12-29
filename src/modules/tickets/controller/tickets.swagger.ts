@@ -152,7 +152,7 @@ export const SwaggerTicketController = {
       ApiOperation({
         summary: 'Atualiza um ingresso',
         description:
-          'Altera status ou troca lote com gestão de estoque. Apenas Administradores e o Organizador do evento podem atualizar ingressos (o comprador não pode alterar status ou lote). Ingressos com status USED não podem ser reativados, cancelados ou ter seu lote alterado.',
+          'Altera status ou troca lote com gestão de estoque unificada. Apenas Administradores e o Organizador do evento podem atualizar ingressos (o comprador não pode alterar status ou lote). Ingressos com status USED não podem ser reativados, cancelados ou ter seu lote alterado. Ingressos CANCELLED não podem ser marcados como USED.',
       }),
       ApiOkResponse({ type: TicketResponseDto }),
       ApiBadRequestResponse({
@@ -161,7 +161,7 @@ export const SwaggerTicketController = {
       }),
       ApiConflictResponse({
         description:
-          'Não é possível alterar o status ou o lote de um ingresso já utilizado (USED).',
+          'Transição de status inválida: não é possível alterar um ingresso já utilizado (USED) nem marcar um ingresso cancelado (CANCELLED) como utilizado (USED).',
       }),
       ApiNotFoundResponse({
         description: 'Ingresso ou novo lote não encontrado.',

@@ -114,11 +114,19 @@ export class DeleteTicketUseCase {
       await queryRunner.release();
     }
 
-    await Promise.all([
-      this.cacheService.del(`ticket-types:id:${ticketTypeId}`),
-      this.cacheService.delByPattern('ticket-types:list:*'),
-      this.cacheService.del(`events:id:${eventId}`),
-      this.cacheService.delByPattern('events:list:*'),
-    ]);
+    try {
+      await Promise.all([
+        this.cacheService.del(`ticket-types:id:${ticketTypeId}`),
+        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(`events:id:${eventId}`),
+        this.cacheService.delByPattern('events:list:*'),
+      ]);
+    } catch (error: unknown) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Erro desconhecido';
+      this.logger.warn(
+        `Falha ao invalidar cache após cancelamento do ingresso ${id}: ${errorMessage}`,
+      );
+    }
   }
 }
