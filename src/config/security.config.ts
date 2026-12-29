@@ -9,9 +9,14 @@ export function setupSecurity(
   app.set('trust proxy', 1);
 
   const corsOrigins = configService.get<string>('CORS_ORIGINS');
-  const parsedOrigins = corsOrigins
-    ? corsOrigins.split(',')
-    : ['http://localhost:3000'];
+  const trimmedOrigins = corsOrigins
+    ? corsOrigins
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : [];
+  const parsedOrigins =
+    trimmedOrigins.length > 0 ? trimmedOrigins : ['http://localhost:3000'];
 
   app.enableCors({
     origin: parsedOrigins,
@@ -29,7 +34,7 @@ export function setupSecurity(
       contentSecurityPolicy: {
         directives: {
           defaultSrc: [`'self'`],
-          scriptSrc: [`'self'`, `'unsafe-inline'`, `'unsafe-eval'`],
+          scriptSrc: [`'self'`, `'unsafe-inline'`],
           styleSrc: [`'self'`, `'unsafe-inline'`],
           imgSrc: [
             `'self'`,
@@ -38,10 +43,7 @@ export function setupSecurity(
             cloudFrontDomain,
           ].filter(Boolean),
           frameAncestors: [`'none'`],
-          connectSrc: [
-            `'self'`,
-            ...(corsOrigins ? corsOrigins.split(',') : []),
-          ],
+          connectSrc: [`'self'`, ...trimmedOrigins],
           objectSrc: [`'none'`],
 
           ...(isProduction ? { upgradeInsecureRequests: [] } : {}),

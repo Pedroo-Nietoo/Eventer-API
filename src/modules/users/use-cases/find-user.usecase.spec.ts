@@ -74,27 +74,29 @@ describe('FindUserUseCase', () => {
    const result = await useCase.execute(userId, mockSelf);
 
    expect(usersRepository.findById).toHaveBeenCalledWith(userId);
-   expect(mapperSpy).toHaveBeenCalledWith(mockUserEntity);
+   expect(mapperSpy).toHaveBeenCalledWith(mockUserEntity, { includeEmail: true });
    expect(result).toEqual(mockResponseDto);
   });
 
   it('deve retornar o perfil quando o requerente for um ADMIN', async () => {
    mockUsersRepository.findById.mockResolvedValueOnce(mockUserEntity);
-   jest.spyOn(UserMapper, 'toResponse').mockReturnValue(mockResponseDto as any);
+   const mapperSpy = jest.spyOn(UserMapper, 'toResponse').mockReturnValue(mockResponseDto as any);
 
    const result = await useCase.execute(userId, mockAdmin);
 
+   expect(mapperSpy).toHaveBeenCalledWith(mockUserEntity, { includeEmail: true });
    expect(result).toEqual(mockResponseDto);
   });
 
-  it('deve retornar o perfil quando qualquer utilizador buscar um EVENT_CREATOR', async () => {
+  it('deve retornar o perfil sem email quando um usuário comum buscar um EVENT_CREATOR', async () => {
    mockUsersRepository.findById.mockResolvedValueOnce(mockEventCreatorEntity);
 
    const creatorResponse = { id: 'uuid-creator-123', username: 'creator' };
-   jest.spyOn(UserMapper, 'toResponse').mockReturnValue(creatorResponse as any);
+   const mapperSpy = jest.spyOn(UserMapper, 'toResponse').mockReturnValue(creatorResponse as any);
 
    const result = await useCase.execute('uuid-creator-123', mockOtherUser);
 
+   expect(mapperSpy).toHaveBeenCalledWith(mockEventCreatorEntity, { includeEmail: false });
    expect(result).toEqual(creatorResponse);
   });
 

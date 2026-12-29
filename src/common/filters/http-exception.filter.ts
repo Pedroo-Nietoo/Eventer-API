@@ -30,6 +30,16 @@ interface ParsedException {
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger('HttpException');
 
+  private static readonly SENSITIVE_KEYS = new Set([
+    'password',
+    'refresh_token',
+    'refreshtoken',
+    'token',
+    'accesstoken',
+    'access_token',
+    'authorization',
+  ]);
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -37,6 +47,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const exceptionData = this.parseException(exception);
     const context = this.getErrorContext(request);
+    const sanitizedUrl = this.sanitizeUrl(request.url);
     const durationMs = request.startTime
       ? Date.now() - request.startTime
       : null;
@@ -45,7 +56,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const errorLogData = {
       event: 'http_request_error',
       method: request.method,
-      url: request.url,
+      url: sanitizedUrl,
       statusCode: exceptionData.status,
       durationMs,
       errorType: exceptionData.errorType,
@@ -53,7 +64,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       context,
     };
 
-    this.logger.error(JSON.stringify(errorLogData), stack);
+    if (exceptionData.status >= 500) {
+      this.logger.error(JSON.stringify(errorLogData), stack);
+    } else {
+      this.logger.warn(JSON.stringify(errorLogData));
+    }
 
     response.status(exceptionData.status).json({
       statusCode: exceptionData.status,
@@ -61,7 +76,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       message: exceptionData.message,
       details: exceptionData.details,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: sanitizedUrl,
     });
   }
 
@@ -127,28 +142,49 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   private getErrorContext(request: ExtendedRequest) {
     return {
-      body: this.getSanitizedBody(request.body as unknown),
-      query: this.getEmptyAsUndefined(request.query as unknown),
+      body: this.getSanitizedObject(request.body as unknown),
+      query: this.getSanitizedObject(request.query as unknown),
       params: this.getEmptyAsUndefined(request.params as unknown),
       userId: request.user?.sub || request.user?.id || 'Unauthenticated',
       clientIp: request.ip,
     };
   }
 
-  private getSanitizedBody(body: unknown): Record<string, unknown> | undefined {
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+  private getSanitizedObject(
+    obj: unknown,
+  ): Record<string, unknown> | undefined {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
       return undefined;
     }
 
-    const sanitized: Record<string, unknown> = {
-      ...(body as Record<string, unknown>),
-    };
+    const record = obj as Record<string, unknown>;
+    const sanitized: Record<string, unknown> = {};
 
-    if ('password' in sanitized) {
-      sanitized.password = '***Omitted***';
+    for (const [key, value] of Object.entries(record)) {
+      sanitized[key] = HttpExceptionFilter.SENSITIVE_KEYS.has(key.toLowerCase())
+        ? '***Omitted***'
+        : value;
     }
 
     return Object.keys(sanitized).length > 0 ? sanitized : undefined;
+  }
+
+  private sanitizeUrl(url: string): string {
+    const queryIndex = url.indexOf('?');
+    if (queryIndex === -1) {
+      return url;
+    }
+
+    const path = url.slice(0, queryIndex);
+    const searchParams = new URLSearchParams(url.slice(queryIndex + 1));
+
+    for (const key of Array.from(searchParams.keys())) {
+      if (HttpExceptionFilter.SENSITIVE_KEYS.has(key.toLowerCase())) {
+        searchParams.set(key, '***Omitted***');
+      }
+    }
+
+    return `${path}?${searchParams.toString()}`;
   }
 
   private getEmptyAsUndefined(

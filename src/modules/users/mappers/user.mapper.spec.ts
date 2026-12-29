@@ -50,6 +50,27 @@ describe('UserMapper', () => {
    expect(result.id).toBe('uuid-user-456');
    expect(result.profilePicture).toBeUndefined();
   });
+
+  it('deve omitir o campo email quando includeEmail for false', () => {
+   const mockUserEntity = {
+    id: 'uuid-user-789',
+    username: 'creator',
+    email: 'creator@test.com',
+    profilePicture: 'https://cdn.eventerapi.com/users/creator.jpg',
+    role: UserRole.EVENT_CREATOR,
+   } as any;
+
+   const result = UserMapper.toResponse(mockUserEntity, {
+    includeEmail: false,
+   });
+
+   expect(result).toEqual({
+    id: 'uuid-user-789',
+    username: 'creator',
+    profilePicture: 'https://cdn.eventerapi.com/users/creator.jpg',
+   });
+   expect('email' in result).toBe(false);
+  });
  });
 
  describe('toResponseList', () => {

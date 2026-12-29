@@ -39,6 +39,7 @@ describe('HttpExceptionFilter', () => {
   } as unknown as ArgumentsHost;
 
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });
+  jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => { });
  });
 
  afterEach(() => {
@@ -141,11 +142,74 @@ describe('HttpExceptionFilter', () => {
 
    filter.catch(exception, mockArgumentsHost);
 
-   const loggerSpy = Logger.prototype.error as jest.Mock;
+   const loggerSpy = Logger.prototype.warn as jest.Mock;
    const logData = JSON.parse(loggerSpy.mock.calls[0][0]);
 
    expect(logData.context.body.password).toBe('***Omitted***');
    expect(logData.context.body.user).toBe('admin');
+  });
+
+  it('deve omitir tokens e authorization (case-insensitive) no body, query e URL', () => {
+   mockRequest.url =
+    '/api/v1/auth/refresh?token=abc&ACCESS_TOKEN=xyz&page=1';
+   mockRequest.query = { token: 'abc', ACCESS_TOKEN: 'xyz', page: '1' };
+   mockRequest.body = {
+    refresh_token: 'rt-1',
+    RefreshToken: 'rt-2',
+    token: 't-1',
+    accessToken: 'at-1',
+    Authorization: 'Bearer secret',
+    email: 'user@test.com',
+   };
+   const exception = new HttpException('Erro', HttpStatus.BAD_REQUEST);
+
+   filter.catch(exception, mockArgumentsHost);
+
+   const loggerSpy = Logger.prototype.warn as jest.Mock;
+   const logData = JSON.parse(loggerSpy.mock.calls[0][0]);
+
+   expect(logData.url).toBe(
+    '/api/v1/auth/refresh?token=***Omitted***&ACCESS_TOKEN=***Omitted***&page=1',
+   );
+   expect(logData.context.query).toEqual({
+    token: '***Omitted***',
+    ACCESS_TOKEN: '***Omitted***',
+    page: '1',
+   });
+   expect(logData.context.body).toEqual({
+    refresh_token: '***Omitted***',
+    RefreshToken: '***Omitted***',
+    token: '***Omitted***',
+    accessToken: '***Omitted***',
+    Authorization: '***Omitted***',
+    email: 'user@test.com',
+   });
+   expect(mockResponse.json).toHaveBeenCalledWith(
+    expect.objectContaining({
+     path: '/api/v1/auth/refresh?token=***Omitted***&ACCESS_TOKEN=***Omitted***&page=1',
+    }),
+   );
+  });
+
+  it('deve usar logger.warn para erros 4xx e logger.error para erros 5xx', () => {
+   const warnSpy = Logger.prototype.warn as jest.Mock;
+   const errorSpy = Logger.prototype.error as jest.Mock;
+
+   filter.catch(
+    new HttpException('Bad Request', HttpStatus.BAD_REQUEST),
+    mockArgumentsHost,
+   );
+   expect(warnSpy).toHaveBeenCalledTimes(1);
+   expect(errorSpy).not.toHaveBeenCalled();
+
+   jest.clearAllMocks();
+
+   filter.catch(
+    new HttpException('Server Error', HttpStatus.INTERNAL_SERVER_ERROR),
+    mockArgumentsHost,
+   );
+   expect(errorSpy).toHaveBeenCalledTimes(1);
+   expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('deve retornar undefined para query/params/body se estiverem vazios', () => {
@@ -156,7 +220,7 @@ describe('HttpExceptionFilter', () => {
 
    filter.catch(exception, mockArgumentsHost);
 
-   const loggerSpy = Logger.prototype.error as jest.Mock;
+   const loggerSpy = Logger.prototype.warn as jest.Mock;
    const logData = JSON.parse(loggerSpy.mock.calls[0][0]);
 
    expect(logData.context.body).toBeUndefined();

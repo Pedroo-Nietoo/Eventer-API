@@ -77,20 +77,37 @@ describe('ListUsersUseCase', () => {
    });
   });
 
-  it('deve retornar apenas EVENT_CREATORS se quem busca for um usuário comum', async () => {
+  it('deve retornar apenas EVENT_CREATORS sem email se quem busca for um usuário comum', async () => {
    const paginationDto: PaginationDto = { page: 1, limit: 20 };
    const totalItems = 2;
 
    mockUsersRepository.findPaginated.mockResolvedValueOnce([mockUsers, totalItems]);
-   jest.spyOn(UserMapper, 'toResponseList').mockReturnValue(mockResponseList as any);
 
-   await useCase.execute(paginationDto, mockUser);
+   const result = await useCase.execute(paginationDto, mockUser);
 
    expect(mockUsersRepository.findPaginated).toHaveBeenCalledWith(
     0,
     20,
     { role: UserRole.EVENT_CREATOR }
    );
+   expect(result.data).toEqual([
+    { id: '1', username: 'user1', profilePicture: undefined },
+    { id: '2', username: 'user2', profilePicture: undefined },
+   ]);
+   expect('email' in result.data[0]).toBe(false);
+  });
+
+  it('deve manter o próprio email ao listar EVENT_CREATORS quando o solicitante for um deles', async () => {
+   const paginationDto: PaginationDto = { page: 1, limit: 20 };
+   const totalItems = 2;
+   const mockEventCreator: AuthenticatedUser = { id: '1', role: UserRole.EVENT_CREATOR };
+
+   mockUsersRepository.findPaginated.mockResolvedValueOnce([mockUsers, totalItems]);
+
+   const result = await useCase.execute(paginationDto, mockEventCreator);
+
+   expect(result.data[0].email).toBe('u1@test.com');
+   expect('email' in result.data[1]).toBe(false);
   });
 
   it('deve aplicar valores padrão de skip e take quando paginationDto for vazio', async () => {

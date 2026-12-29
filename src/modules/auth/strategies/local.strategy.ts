@@ -11,7 +11,8 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(email: string, pass: string): Promise<ValidatedUser> {
-    const user = await this.validateUserUseCase.execute(email, pass);
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await this.validateUserUseCase.execute(normalizedEmail, pass);
 
     if (!user) {
       throw new UnauthorizedException('E-mail ou senha incorretos.');
