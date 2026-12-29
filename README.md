@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/redis-%23DD0031.svg?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
   <img src="https://img.shields.io/badge/-jest-%23C21325?style=for-the-badge&logo=jest&logoColor=white" alt="Jest" />
-  <img src="https://img.shields.io/badge/AWS-%23FF9900.svg?style=for-the-badge&logo=google-cloud&logoColor=white" alt="AWS" />
+  <img src="https://img.shields.io/badge/AWS-%23FF9900.svg?style=for-the-badge&logo=amazonwebservices&logoColor=white" alt="AWS" />
   <img src="https://img.shields.io/badge/github%20actions-%232671E5.svg?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
   <img src="https://img.shields.io/badge/Stripe-626CD9?style=for-the-badge&logo=Stripe&logoColor=white" alt="Stripe" />
 </p>
@@ -35,11 +35,73 @@ API for the Eventer app, which allows users to create and manage events, as well
 - Production-grade API operability with Swagger documentation, health checks (database, Redis, memory, disk), and queue observability endpoints.
 - Strong engineering maturity through layered testing (unit, integration, e2e), code quality gates, and migration-based database evolution.
 
+## Architecture
+
+### System Overview
+
+```mermaid
+flowchart LR
+  Client["Web / Mobile Client"] -->|HTTPS REST| API["Eventer API (NestJS)"]
+  Client -->|Images| CDN["AWS CloudFront (CDN)"]
+
+  API -->|TypeORM| DB[("PostgreSQL + PostGIS")]
+  API -->|Cache & BullMQ| Redis[("Redis")]
+  API -->|PDF Rendering| Puppeteer["Puppeteer / Chromium"]
+  API -->|Presigned Uploads| S3["AWS S3"]
+  API -->|Checkout Sessions| Stripe["Stripe API"]
+  Stripe -->|Webhooks| API
+  API -->|Ticket Emails| Resend["Resend API"]
+```
+
+### Checkout & Ticket Emission Flow
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Frontend
+  participant API as OrdersController
+  participant CreateOrder as CreateOrderUseCase
+  participant DB as PostgreSQL
+  participant Stripe as Stripe API
+  participant Queue as BullMQ (Redis)
+  participant Mail as MailService (Puppeteer + Resend)
+
+  User->>Frontend: Click "Buy"
+  Frontend->>API: POST /orders
+  API->>CreateOrder: execute()
+  CreateOrder->>DB: Reserve stock (transaction)
+  CreateOrder->>Stripe: createCheckoutSession()
+  CreateOrder-->>Frontend: Checkout URL
+  Frontend->>Stripe: Redirect to payment
+
+  Stripe->>API: POST webhook (completed | expired)
+  alt checkout.session.completed
+    API->>Queue: add("complete-order-job", jobId)
+    Queue->>DB: Mark order PAID & create tickets
+    Queue->>Mail: add("send-tickets-email")
+    Mail->>Mail: Render PDF & send email
+  else checkout.session.expired
+    API->>Queue: add("expire-order-job", jobId)
+    Queue->>DB: Mark order EXPIRED & restore stock
+  end
+  API-->>Stripe: HTTP 201 Created
+```
+
+Additional detailed PlantUML diagrams are available in [`docs/diagrams/`](docs/diagrams/):
+
+- [Checkout & Emission Sequence](docs/diagrams/checkout-and-emission-sequence.puml)
+- [Cleanup Process Architecture](docs/diagrams/cleanup-process-architecture.puml)
+- [Database ERD](docs/diagrams/database-erd.puml)
+- [Domain Class Diagram](docs/diagrams/domain-class-diagram.puml)
+- [Infrastructure & Deployment](docs/diagrams/infrastructure-deployment.puml)
+- [Order Expiration Sequence](docs/diagrams/order-expiration-sequence.puml)
+- [Order Lifecycle Status](docs/diagrams/order-lifecycle-status.puml)
+
 ## Prerequisites
 
 Before you begin, ensure you have the following tools installed on your local machine:
 
-- **[Node.js](https://nodejs.org/en/download/)** (v18 or higher) - JavaScript runtime environment required for NestJS.
+- **[Node.js](https://nodejs.org/en/download/)** (v22 or higher) - JavaScript runtime environment required for NestJS 11 and Jest 30.
 - **[npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)** - Default package manager to install the project dependencies.
 - **[Docker](https://www.docker.com/products/docker-desktop/)** - To run the containerized infrastructure (PostgreSQL and Redis).
 - **[Docker Compose](https://docs.docker.com/compose/install/)** - To orchestrate the multi-container local setup.
@@ -51,14 +113,18 @@ Before you begin, ensure you have the following tools installed on your local ma
 # Install dependencies
 $ npm install
 
-# Copy the environment variables file
+# Copy the environment variables files
 $ cp .env.example .env
+$ cp .env.test.example .env.test
 
 # Start the containers
 $ docker compose up -d
 
 # Run database migrations
 $ npm run migration:run
+
+# (Optional) Seed sample data
+$ npm run seed
 ```
 
 ## Compile and run the project
@@ -70,8 +136,26 @@ $ npm run start
 # Watch mode
 $ npm run start:dev
 
-# Production mode
+# Production build & run
+$ npm run build
 $ npm run start:prod
+```
+
+## Useful scripts
+
+```bash
+# Lint & auto-fix
+$ npm run lint
+
+# Format code with Prettier
+$ npm run format
+
+# Seed database
+$ npm run seed
+
+# Run database migrations
+$ npm run migration:run
+$ npm run migration:revert
 ```
 
 ## Run tests
@@ -80,12 +164,17 @@ $ npm run start:prod
 # Unit tests
 $ npm run test
 
+# Integration tests
+$ npm run test:int
+
 # E2E tests
 $ npm run test:e2e
 
 # Test coverage
 $ npm run test:cov
 ```
+
+CI checks (lint, build, unit, and integration tests) are defined in `.github/workflows/ci.yml`.
 
 ### Documentation
 The project has two different documentations:
