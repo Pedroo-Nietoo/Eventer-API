@@ -1,12 +1,11 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { UpdateOrderDto } from '@orders/dto/update-order.dto';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { OrderMapper } from '@orders/mappers/order.mapper';
@@ -39,6 +38,31 @@ export class UpdateOrderUseCase {
     private readonly dataSource: DataSource,
   ) {}
 
+  private buildUpdatePayload(
+    dto: UpdateOrderDto,
+    newStatus?: OrderStatus,
+  ): Partial<Order> {
+    const payload: Partial<Order> = {};
+
+    if (dto.ticketTypeId !== undefined) {
+      payload.ticketTypeId = dto.ticketTypeId;
+    }
+
+    if (dto.quantity !== undefined) {
+      payload.quantity = dto.quantity;
+    }
+
+    if (dto.attendees !== undefined) {
+      payload.attendeeNames = dto.attendees;
+    }
+
+    if (newStatus !== undefined) {
+      payload.status = newStatus;
+    }
+
+    return payload;
+  }
+
   async execute(id: string, dto: UpdateOrderDto): Promise<OrderResponseDto> {
     try {
       const savedOrder = await this.dataSource.transaction(async (manager) => {
@@ -60,17 +84,16 @@ export class UpdateOrderUseCase {
         const newStatus = dto.status;
 
         if (!newStatus || oldStatus === newStatus) {
-          const { status: ignoredStatus, ...fieldsToUpdate } = dto;
-          void ignoredStatus;
+          const updatePayload = this.buildUpdatePayload(dto);
 
-          if (Object.keys(fieldsToUpdate).length === 0) {
+          if (Object.keys(updatePayload).length === 0) {
             return order;
           }
 
           const updateResult = await manager.update(
             Order,
             { id, status: oldStatus },
-            fieldsToUpdate,
+            updatePayload,
           );
 
           if (!updateResult.affected) {
@@ -79,7 +102,7 @@ export class UpdateOrderUseCase {
             );
           }
 
-          Object.assign(order, fieldsToUpdate);
+          Object.assign(order, updatePayload);
           return order;
         }
 
@@ -120,11 +143,13 @@ export class UpdateOrderUseCase {
           }
         }
 
+        const updatePayload = this.buildUpdatePayload(dto, newStatus);
+
         // UPDATE condicional garante atomicidade contra transições concorrentes.
         const updateResult = await manager.update(
           Order,
           { id, status: oldStatus },
-          { ...dto, status: newStatus },
+          updatePayload,
         );
 
         if (!updateResult.affected) {
@@ -134,15 +159,26 @@ export class UpdateOrderUseCase {
         }
 
         if (isCancellingOrRefundingPaidOrder) {
-          await manager.update(
-            Ticket,
-            {
+          // Limitação residual: Ticket ainda não possui order_id; limitamos o
+          // cancelamento a order.quantity tickets mais antigos do mesmo usuário/lote.
+          const validTickets = await manager.find(Ticket, {
+            where: {
               user: { id: order.userId },
               ticketType: { id: order.ticketTypeId },
               status: TicketStatus.VALID,
             },
-            { status: TicketStatus.CANCELLED },
-          );
+            take: order.quantity,
+            order: { createdAt: 'ASC' },
+          });
+
+          const ticketIds = validTickets.map((ticket) => ticket.id);
+          if (ticketIds.length > 0) {
+            await manager.update(
+              Ticket,
+              { id: In(ticketIds) },
+              { status: TicketStatus.CANCELLED },
+            );
+          }
         }
 
         if (needsToReturnStock) {
@@ -153,7 +189,7 @@ export class UpdateOrderUseCase {
           );
         }
 
-        Object.assign(order, dto, { status: newStatus });
+        Object.assign(order, updatePayload);
         return order;
       });
 
@@ -161,7 +197,6 @@ export class UpdateOrderUseCase {
     } catch (error: unknown) {
       if (
         error instanceof NotFoundException ||
-        error instanceof BadRequestException ||
         error instanceof ConflictException
       ) {
         throw error;

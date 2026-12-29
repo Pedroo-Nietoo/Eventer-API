@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { UpdateOrderUseCase } from './update-order.usecase';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { OrderMapper } from '@orders/mappers/order.mapper';
@@ -19,9 +19,12 @@ describe('UpdateOrderUseCase', () => {
 
   const mockManager = {
     findOne: jest.fn(),
+    find: jest.fn(),
     update: jest.fn(),
     count: jest.fn(),
-  } as unknown as jest.Mocked<Pick<EntityManager, 'findOne' | 'update' | 'count'>>;
+  } as unknown as jest.Mocked<
+    Pick<EntityManager, 'findOne' | 'find' | 'update' | 'count'>
+  >;
 
   const mockTicketTypesRepository = {
     incrementStock: jest.fn(),
@@ -109,6 +112,29 @@ describe('UpdateOrderUseCase', () => {
     expect(result).toEqual(expect.objectContaining({ quantity: 5 }));
   });
 
+  it('deve mapear attendees para attendeeNames ao atualizar campos sem enviar attendees para o update', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+    mockManager.update.mockResolvedValueOnce({ affected: 1 } as never);
+
+    const result = await useCase.execute(orderId, {
+      attendees: ['Ana Souza', 'Carlos Lima'],
+    });
+
+    expect(mockManager.update).toHaveBeenCalledWith(
+      Order,
+      { id: orderId, status: OrderStatus.PENDING },
+      { attendeeNames: ['Ana Souza', 'Carlos Lima'] },
+    );
+    const updateArg = mockManager.update.mock.calls[0][2] as Record<
+      string,
+      unknown
+    >;
+    expect(updateArg).not.toHaveProperty('attendees');
+    expect(result).toEqual(
+      expect.objectContaining({ attendeeNames: ['Ana Souza', 'Carlos Lima'] }),
+    );
+  });
+
   it('deve retornar sem UPDATE se o novo status for igual ao atual e não houver outros campos', async () => {
     mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
 
@@ -161,7 +187,7 @@ describe('UpdateOrderUseCase', () => {
   );
 
   it.each([OrderStatus.CANCELLED, OrderStatus.REFUNDED])(
-    'deve cancelar tickets VALID e devolver estoque na transição PAID -> %s quando não houver tickets USED',
+    'deve cancelar até order.quantity tickets VALID (In(ids)) e devolver estoque na transição PAID -> %s quando não houver tickets USED',
     async (targetStatus) => {
       mockManager.findOne.mockResolvedValueOnce({
         ...baseOrder,
@@ -171,6 +197,10 @@ describe('UpdateOrderUseCase', () => {
       mockManager.update
         .mockResolvedValueOnce({ affected: 1 } as never)
         .mockResolvedValueOnce({ affected: 2 } as never);
+      mockManager.find.mockResolvedValueOnce([
+        { id: 'ticket-a' },
+        { id: 'ticket-b' },
+      ] as Ticket[]);
       mockTicketTypesRepository.incrementStock.mockResolvedValueOnce(undefined);
 
       const result = await useCase.execute(orderId, { status: targetStatus });
@@ -188,14 +218,19 @@ describe('UpdateOrderUseCase', () => {
         { id: orderId, status: OrderStatus.PAID },
         { status: targetStatus },
       );
-      expect(mockManager.update).toHaveBeenNthCalledWith(
-        2,
-        Ticket,
-        {
+      expect(mockManager.find).toHaveBeenCalledWith(Ticket, {
+        where: {
           user: { id: baseOrder.userId },
           ticketType: { id: baseOrder.ticketTypeId },
           status: TicketStatus.VALID,
         },
+        take: baseOrder.quantity,
+        order: { createdAt: 'ASC' },
+      });
+      expect(mockManager.update).toHaveBeenNthCalledWith(
+        2,
+        Ticket,
+        { id: In(['ticket-a', 'ticket-b']) },
         { status: TicketStatus.CANCELLED },
       );
       expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
@@ -206,6 +241,27 @@ describe('UpdateOrderUseCase', () => {
       expect(result).toEqual(expect.objectContaining({ status: targetStatus }));
     },
   );
+
+  it('não deve chamar update em Ticket se não houver tickets VALID ao cancelar pedido PAID', async () => {
+    mockManager.findOne.mockResolvedValueOnce({
+      ...baseOrder,
+      status: OrderStatus.PAID,
+    });
+    mockManager.count.mockResolvedValueOnce(0);
+    mockManager.update.mockResolvedValueOnce({ affected: 1 } as never);
+    mockManager.find.mockResolvedValueOnce([]);
+    mockTicketTypesRepository.incrementStock.mockResolvedValueOnce(undefined);
+
+    await useCase.execute(orderId, { status: OrderStatus.REFUNDED });
+
+    expect(mockManager.find).toHaveBeenCalledTimes(1);
+    expect(mockManager.update).toHaveBeenCalledTimes(1);
+    expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
+      baseOrder.ticketTypeId,
+      baseOrder.quantity,
+      mockManager,
+    );
+  });
 
   it.each([OrderStatus.CANCELLED, OrderStatus.REFUNDED])(
     'deve bloquear PAID -> %s com ConflictException se houver ingressos USED',
