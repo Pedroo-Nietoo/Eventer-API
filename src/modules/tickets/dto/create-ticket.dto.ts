@@ -8,7 +8,7 @@ export class CreateTicketDto {
   })
   @IsNotEmpty({ message: 'O ID do lote (ticketTypeId) é obrigatório.' })
   @IsUUID('all', { message: 'O ID do lote deve ser um UUID válido.' })
-  ticketTypeId: string;
+  ticketTypeId!: string;
 
   @ApiProperty({
     example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
@@ -16,5 +16,5 @@ export class CreateTicketDto {
   })
   @IsNotEmpty({ message: 'O ID do evento (eventId) é obrigatório.' })
   @IsUUID('all', { message: 'O ID do evento deve ser um UUID válido.' })
-  eventId: string;
+  eventId!: string;
 }

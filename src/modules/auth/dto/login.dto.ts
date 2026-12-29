@@ -12,7 +12,7 @@ export class LoginDto {
   @Transform(({ value }: TransformFnParams): unknown =>
     typeof value === 'string' ? value.toLowerCase().trim() : value,
   )
-  email: string;
+  email!: string;
 
   @ApiProperty({
     example: 'senha123',
@@ -22,5 +22,5 @@ export class LoginDto {
   @IsString({ message: 'A senha deve ser uma string.' })
   @IsNotEmpty({ message: 'A senha é obrigatória.' })
   @MinLength(6, { message: 'A senha deve conter no mínimo 6 caracteres.' })
-  password: string;
+  password!: string;
 }

@@ -20,7 +20,7 @@ export class CreateUserDto {
   @MaxLength(100, {
     message: 'O nome de usuário deve ter no máximo 100 caracteres.',
   })
-  username: string;
+  username!: string;
 
   @ApiProperty({
     example: 'john@example.com',
@@ -31,7 +31,7 @@ export class CreateUserDto {
   @Transform(({ value }: TransformFnParams): unknown =>
     typeof value === 'string' ? value.toLowerCase().trim() : value,
   )
-  email: string;
+  email!: string;
 
   @ApiProperty({
     example: 'senha123',
@@ -41,7 +41,7 @@ export class CreateUserDto {
   @IsNotEmpty({ message: 'A senha é obrigatória.' })
   @IsString({ message: 'A senha deve ser um texto válido.' })
   @MinLength(6, { message: 'A senha deve conter no mínimo 6 caracteres.' })
-  password: string;
+  password!: string;
 
   @ApiPropertyOptional({
     example: 'https://avatar.com/user.png',

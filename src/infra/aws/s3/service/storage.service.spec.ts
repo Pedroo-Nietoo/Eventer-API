@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { StorageService } from './storage.service';
 import { ConfigService } from '@nestjs/config';
+import { AllowedFolders } from '@common/dtos/generate-upload-url.dto';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { InternalServerErrorException, Logger } from '@nestjs/common';
@@ -54,7 +55,7 @@ describe('StorageService', () => {
  describe('generatePresignedUrl', () => {
   const fileName = 'foto-perfil.jpeg';
   const contentType = 'image/jpeg';
-  const folder = 'users';
+  const folder = AllowedFolders.USERS;
   const fakeUuid = '1234abcd-5678-efgh';
   const fakePresignedData = {
    url: 'https://s3.amazonaws.com/eventer-api-bucket',
@@ -90,7 +91,7 @@ describe('StorageService', () => {
    (uuid.v4 as jest.Mock).mockReturnValue(fakeUuid);
    (createPresignedPost as jest.Mock).mockResolvedValue(fakePresignedData);
 
-   const result = await newService.generatePresignedUrl('banner.png', 'image/png', 'events');
+   const result = await newService.generatePresignedUrl('banner.png', 'image/png', AllowedFolders.EVENTS);
 
    expect(result.finalUrl).toBe(`https://cdn.eventerapi.com/events/${fakeUuid}.png`);
    mockEnvConfig['AWS_CLOUDFRONT_URL'] = 'https://cdn.eventerapi.com/';

@@ -17,13 +17,13 @@ import {
 @Entity('ticket_types')
 export class TicketType {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Column()
-  name: string;
+  name!: string;
 
   @Column({ type: 'text', nullable: true })
-  description: string;
+  description!: string;
 
   @Column({
     type: 'decimal',
@@ -31,28 +31,28 @@ export class TicketType {
     scale: 2,
     transformer: new ColumnNumericTransformer(),
   })
-  price: number;
+  price!: number;
 
   @Column({ type: 'int', name: 'total_quantity' })
-  totalQuantity: number;
+  totalQuantity!: number;
 
   @Column({ type: 'int', name: 'available_quantity' })
-  availableQuantity: number;
+  availableQuantity!: number;
 
   @ManyToOne(() => Event)
   @JoinColumn({ name: 'event_id' })
-  event: Event;
+  event!: Event;
 
   @OneToMany(() => Ticket, (ticket) => ticket.ticketType)
-  tickets: Ticket[];
+  tickets!: Ticket[];
 
   @Index()
   @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn({ name: 'updated_at' })
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @DeleteDateColumn({ name: 'deleted_at' })
-  deletedAt: Date;
+  deletedAt!: Date;
 }

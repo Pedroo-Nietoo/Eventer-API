@@ -112,7 +112,7 @@ describe('UserCleanupCron', () => {
       usersRepository.findExpiredForHardDelete.mockResolvedValue([]);
       mailService.sendDeletionWarningEmail
         .mockRejectedValueOnce(new Error('SMTP down'))
-        .mockResolvedValueOnce(undefined);
+        .mockResolvedValueOnce(true);
 
       await cronService.handleUserWarningAndDeletion();
 

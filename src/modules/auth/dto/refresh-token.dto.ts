@@ -8,5 +8,5 @@ export class RefreshTokenDto {
   })
   @IsString({ message: 'O refresh_token deve ser um texto válido.' })
   @IsNotEmpty({ message: 'O refresh_token é obrigatório.' })
-  refresh_token: string;
+  refresh_token!: string;
 }

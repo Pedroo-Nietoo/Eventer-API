@@ -22,7 +22,7 @@ export class GenerateUploadUrlDto {
   @Matches(/\.(jpg|jpeg|png|webp)$/i, {
     message: 'Extensão de arquivo não permitida. Use jpg, png ou webp.',
   })
-  fileName: string;
+  fileName!: string;
 
   @ApiProperty({
     enum: AllowedMimeTypes,
@@ -32,7 +32,7 @@ export class GenerateUploadUrlDto {
   @IsEnum(AllowedMimeTypes, {
     message: 'Tipo MIME não suportado.',
   })
-  contentType: string;
+  contentType!: string;
 
   @ApiProperty({
     enum: AllowedFolders,
@@ -41,5 +41,5 @@ export class GenerateUploadUrlDto {
   @IsEnum(AllowedFolders, {
     message: 'Pasta de destino não suportada.',
   })
-  folder: AllowedFolders;
+  folder!: AllowedFolders;
 }

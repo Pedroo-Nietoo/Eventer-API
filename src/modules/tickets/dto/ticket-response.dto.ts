@@ -3,7 +3,7 @@ import { TicketStatus } from '@tickets/entities/ticket.entity';
 
 export class TicketEventResponseDto {
   @ApiProperty()
-  id: string;
+  id!: string;
 
   @ApiPropertyOptional()
   organizerId?: string;
@@ -12,7 +12,7 @@ export class TicketEventResponseDto {
   slug?: string;
 
   @ApiProperty()
-  title: string;
+  title!: string;
 
   @ApiPropertyOptional()
   description?: string;
@@ -47,7 +47,7 @@ export class TicketEventResponseDto {
 
 export class TicketTypeNestedResponseDto {
   @ApiProperty()
-  id: string;
+  id!: string;
 
   @ApiPropertyOptional()
   name?: string;
@@ -61,7 +61,7 @@ export class TicketTypeNestedResponseDto {
 
 export class TicketUserResponseDto {
   @ApiProperty()
-  id: string;
+  id!: string;
 
   @ApiPropertyOptional()
   username?: string;
@@ -72,19 +72,19 @@ export class TicketUserResponseDto {
 
 export class TicketResponseDto {
   @ApiProperty({ example: 'f39b6f84-7e5d-4a1e-9b3b-1f0e5a6d7c8b' })
-  id: string;
+  id!: string;
 
   @ApiProperty({ description: 'Token que compõe o QR Code' })
-  qrCode: string;
+  qrCode!: string;
 
   @ApiProperty({ enum: TicketStatus, example: TicketStatus.VALID })
-  status: TicketStatus;
+  status!: TicketStatus;
 
   @ApiProperty({ example: 'Maria Oliveira' })
-  attendeeName: string;
+  attendeeName!: string;
 
   @ApiProperty()
-  createdAt: Date;
+  createdAt!: Date;
 
   @ApiPropertyOptional({ type: () => TicketUserResponseDto })
   user?: TicketUserResponseDto;
