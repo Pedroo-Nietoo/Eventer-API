@@ -100,6 +100,9 @@ You can access the demo of the API on [this link](https://eventer-api-dev.onrend
 > Also, the demo database is reset every 24 hours, so any data created will be lost after that.
 
 > [!WARNING]
+> **Security notes:** Never set `DB_SYNC=true` in production (use migrations instead). The Bull Board queue panel (`/queues`) is open only in `development`/`test` when `BULL_BOARD_USER` and `BULL_BOARD_PASS` are unset; in other environments it returns `404` unless both Basic Auth credentials are configured. `JWT_SECRET` is required at startup.
+
+> [!WARNING]
 > The Resend API used for sending emails in the demo has a limit of 100 emails per month, so email functionality may be unavailable once the limit is reached. Also, the Resend API is configured to use a personal test email address, so emails will not be delivered to real inboxes.
 
 ## License
