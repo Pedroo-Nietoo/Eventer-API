@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere, Between, LessThan } from 'typeorm';
+import {
+  Repository,
+  FindOptionsWhere,
+  Between,
+  LessThan,
+  Like,
+  Not,
+} from 'typeorm';
 
 import { BaseRepository } from '@common/repository/base.repository';
 import { User } from '@users/entities/user.entity';
@@ -65,9 +72,40 @@ export class UsersRepository extends BaseRepository<User> {
 
   async findExpiredForHardDelete(maxDate: Date): Promise<User[]> {
     return this.usersRepo.find({
-      where: { deletedAt: LessThan(maxDate) },
+      where: {
+        deletedAt: LessThan(maxDate),
+        email: Not(Like('%@anonymized.local')),
+      },
       withDeleted: true,
     });
+  }
+
+  async hasRelatedRecords(id: string): Promise<boolean> {
+    const result: Array<{ has_relations: boolean }> =
+      await this.usersRepo.query(
+        `SELECT (
+          EXISTS (SELECT 1 FROM "orders" WHERE "user_id" = $1)
+          OR EXISTS (SELECT 1 FROM "tickets" WHERE "user_id" = $1)
+          OR EXISTS (SELECT 1 FROM "events" WHERE "organizer_id" = $1)
+        ) AS "has_relations"`,
+        [id],
+      );
+    return Boolean(result[0]?.has_relations);
+  }
+
+  async anonymizeUser(
+    id: string,
+    data: { username: string; email: string; password: string },
+  ): Promise<void> {
+    await this.usersRepo.update(
+      { id },
+      {
+        username: data.username,
+        email: data.email,
+        profilePicture: () => 'NULL',
+        password: data.password,
+      },
+    );
   }
 
   async restoreAccount(id: string): Promise<void> {

@@ -62,7 +62,7 @@ export class Event {
 
   @ManyToOne(() => User, (user) => user.organizedEvents, {
     nullable: false,
-    onDelete: 'CASCADE',
+    onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'organizer_id' })
   organizer!: User;
