@@ -51,6 +51,7 @@ describe('DeleteEventUseCase', () => {
   expect(mockCacheService.del).toHaveBeenCalledWith(`events:id:${mockEventId}`);
   expect(mockCacheService.del).toHaveBeenCalledWith(`events:slug:${mockEvent.slug}`);
   expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');
+  expect(mockCacheService.delByPattern).toHaveBeenCalledWith(`ticket-types:event:${mockEventId}:*`);
  });
 
  it('deve excluir o evento com sucesso se for ADMIN (mesmo não sendo dono) e limpar cache', async () => {

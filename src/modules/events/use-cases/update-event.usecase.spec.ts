@@ -49,6 +49,7 @@ describe('UpdateEventUseCase', () => {
   expect(mockCacheService.del).toHaveBeenCalledWith(`events:slug:slug-antigo`);
   expect(mockCacheService.del).toHaveBeenCalledWith(`events:slug:novo-slug`);
   expect(mockCacheService.delByPattern).toHaveBeenCalledWith('events:list:*');
+  expect(mockCacheService.delByPattern).toHaveBeenCalledWith(`ticket-types:event:${mockId}:*`);
  });
 
  it('deve retornar o evento original sem alterar banco nem cache se o DTO for vazio', async () => {

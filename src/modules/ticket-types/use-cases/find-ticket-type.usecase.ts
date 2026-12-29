@@ -4,6 +4,7 @@ import { TicketTypeMapper } from '@ticket-types/mappers/ticket-type.mapper';
 import { TicketTypeResponseDto } from '@ticket-types/dto/ticket-type-response.dto';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 
 @Injectable()
 export class FindTicketTypeUseCase {
@@ -14,7 +15,7 @@ export class FindTicketTypeUseCase {
   ) {}
 
   async execute(id: string): Promise<TicketTypeResponseDto> {
-    const cacheKey = `ticket-types:id:${id}`;
+    const cacheKey = TICKET_TYPE_CACHE_KEYS.byId(id);
 
     const cachedData =
       await this.cacheService.get<TicketTypeResponseDto>(cacheKey);

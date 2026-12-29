@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreateEventUseCase } from './create-event.usecase';
 import { EventsRepository } from '@events/repository/events.repository';
-import { ConflictException, InternalServerErrorException, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, InternalServerErrorException, Logger } from '@nestjs/common';
 import { EventMapper } from '@events/mappers/event.mapper';
 import { CreateEventDto } from '@events/dto/create-event.dto';
 
@@ -69,9 +69,14 @@ describe('CreateEventUseCase', () => {
    description: 'Um grande festival.',
    latitude: -23.5505,
    longitude: -46.6333,
-   eventDate: new Date('2026-12-31T20:00:00Z'),
+   eventStartDate: new Date('2026-12-31T20:00:00Z'),
+   eventEndDate: new Date('2026-12-31T23:59:00Z'),
+   locationName: 'Parque Central',
+   address: 'Av. Principal, 1000',
    coverImageUrl: 'https://example.com/cover.jpg',
-  } as any;
+   isAgeRestricted: false,
+   requiresDocument: false,
+  };
 
   it('deve criar um evento com sucesso, limpar o cache das listas e retornar o DTO', async () => {
    const mockSlugBase = 'festival-de-musica-2026';
@@ -116,6 +121,19 @@ describe('CreateEventUseCase', () => {
    await expect(useCase.execute(mockDto, mockOrganizerId)).rejects.toThrow(InternalServerErrorException);
 
    expect(loggerSpy).toHaveBeenCalledWith('Erro ao criar evento', dbError);
+   expect(mockCacheService.delByPattern).not.toHaveBeenCalled();
+  });
+
+  it('deve lançar BadRequestException se eventEndDate for anterior a eventStartDate', async () => {
+   const invalidDto: CreateEventDto = {
+    ...mockDto,
+    eventStartDate: new Date('2026-12-31T22:00:00Z'),
+    eventEndDate: new Date('2026-12-31T20:00:00Z'),
+   };
+
+   await expect(useCase.execute(invalidDto, mockOrganizerId)).rejects.toThrow(BadRequestException);
+   expect(mockEventsRepository.create).not.toHaveBeenCalled();
+   expect(mockEventsRepository.save).not.toHaveBeenCalled();
    expect(mockCacheService.delByPattern).not.toHaveBeenCalled();
   });
  });

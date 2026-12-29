@@ -15,6 +15,7 @@ import { EventResponseDto } from '@events/dto/event-response.dto';
 import { EventMapper } from '@events/mappers/event.mapper';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 
 @Injectable()
 export class UpdateEventUseCase {
@@ -81,7 +82,9 @@ export class UpdateEventUseCase {
         this.cacheService.del(`events:slug:${savedEvent.slug}`),
         this.cacheService.delByPattern('events:list:*'),
         this.cacheService.delByPattern('events:organizer:*'),
-        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.delByPattern(
+          TICKET_TYPE_CACHE_KEYS.listByEventPattern(id),
+        ),
       ]);
 
       return EventMapper.toResponse(savedEvent);

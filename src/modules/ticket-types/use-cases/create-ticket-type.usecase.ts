@@ -11,6 +11,7 @@ import { CreateTicketTypeDto } from '@ticket-types/dto/create-ticket-type.dto';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 import { Event } from '@events/entities/event.entity';
 import { UserRole } from '@common/enums/role.enum';
 
@@ -54,7 +55,9 @@ export class CreateTicketTypeUseCase {
       const saved = await this.ticketTypesRepository.save(ticketType);
 
       await Promise.all([
-        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.delByPattern(
+          TICKET_TYPE_CACHE_KEYS.listByEventPattern(event.id),
+        ),
         this.cacheService.del(`events:id:${event.id}`),
         this.cacheService.del(`events:slug:${event.slug}`),
         this.cacheService.delByPattern('events:list:*'),

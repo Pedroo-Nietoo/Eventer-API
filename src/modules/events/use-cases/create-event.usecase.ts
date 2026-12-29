@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
@@ -26,6 +27,17 @@ export class CreateEventUseCase {
     dto: CreateEventDto,
     organizerId: string,
   ): Promise<EventResponseDto> {
+    if (
+      dto.eventStartDate &&
+      dto.eventEndDate &&
+      new Date(dto.eventEndDate).getTime() <
+        new Date(dto.eventStartDate).getTime()
+    ) {
+      throw new BadRequestException(
+        'A data de término do evento não pode ser anterior à data de início.',
+      );
+    }
+
     try {
       const slug = `${generateSlug(dto.title)}-${createId()}`;
 

@@ -76,10 +76,17 @@ describe('EventsController', () => {
   });
 
   describe('getNearby', () => {
-    it('deve chamar o FindNearbyEventsUseCase.execute', async () => {
+    it('deve chamar o FindNearbyEventsUseCase.execute com os parâmetros do DTO', async () => {
       mockFindNearbyEventsUseCase.execute.mockResolvedValue([]);
-      const result = await controller.getNearby('-23', '-46', '10');
+      const result = await controller.getNearby({ lat: -23, lng: -46, radius: 10 });
       expect(findNearbyEventsUseCase.execute).toHaveBeenCalledWith(-23, -46, 10);
+      expect(result).toEqual([]);
+    });
+
+    it('deve usar o raio padrão (5000) quando radius não for informado', async () => {
+      mockFindNearbyEventsUseCase.execute.mockResolvedValue([]);
+      const result = await controller.getNearby({ lat: -23, lng: -46 });
+      expect(findNearbyEventsUseCase.execute).toHaveBeenCalledWith(-23, -46, 5000);
       expect(result).toEqual([]);
     });
   });

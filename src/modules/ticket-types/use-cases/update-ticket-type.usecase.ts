@@ -10,6 +10,7 @@ import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repo
 import { TicketTypeMapper } from '@ticket-types/mappers/ticket-type.mapper';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 import { UserRole } from '@common/enums/role.enum';
 
 @Injectable()
@@ -108,9 +109,13 @@ export class UpdateTicketTypeUseCase {
     ticketTypeId: string,
     eventId?: string,
   ): Promise<void> {
+    const listPattern = eventId
+      ? TICKET_TYPE_CACHE_KEYS.listByEventPattern(eventId)
+      : TICKET_TYPE_CACHE_KEYS.allListsPattern;
+
     await Promise.all([
-      this.cacheService.del(`ticket-types:id:${ticketTypeId}`),
-      this.cacheService.delByPattern('ticket-types:list:*'),
+      this.cacheService.del(TICKET_TYPE_CACHE_KEYS.byId(ticketTypeId)),
+      this.cacheService.delByPattern(listPattern),
       this.cacheService.del(`events:id:${eventId}`),
       this.cacheService.delByPattern('events:list:*'),
     ]);
