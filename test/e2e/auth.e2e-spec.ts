@@ -52,7 +52,6 @@ describe('AuthController (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
-    await redisClient.quit();
   });
 
   describe('POST /auth/login', () => {

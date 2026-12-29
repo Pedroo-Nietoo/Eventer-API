@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { StorageModule } from '@infra/aws/s3/storage.module';
 import { MailService } from '@services/mail/mail.service';
+import { MAIL_PROVIDER } from '@services/mail/ports/mail-provider.port';
 import { Event } from '@events/entities/event.entity';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
 import { AppModule } from './../../src/app.module';
@@ -22,7 +23,8 @@ describe('TicketsController (e2e)', () => {
     class MockStorageModule { }
 
     const mockMailService = {
-      sendTicketEmail: jest.fn().mockResolvedValue(true),
+      sendTicketsEmail: jest.fn().mockResolvedValue(true),
+      sendDeletionWarningEmail: jest.fn().mockResolvedValue(true),
     };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -31,6 +33,8 @@ describe('TicketsController (e2e)', () => {
       .overrideModule(StorageModule)
       .useModule(MockStorageModule)
       .overrideProvider(MailService)
+      .useValue(mockMailService)
+      .overrideProvider(MAIL_PROVIDER)
       .useValue(mockMailService)
       .compile();
 

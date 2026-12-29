@@ -127,6 +127,7 @@ describe('TicketTypesController (e2e)', () => {
     it('GET /ticket-types - Deve listar os lotes', async () => {
       const response = await request(app.getHttpServer())
         .get('/ticket-types')
+        .query({ eventId })
         .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
@@ -160,7 +161,7 @@ describe('TicketTypesController (e2e)', () => {
       await request(app.getHttpServer())
         .delete(`/ticket-types/${ticketTypeId}`)
         .set('Authorization', `Bearer ${accessToken}`)
-        .expect(200);
+        .expect(204);
     });
 
     it('DELETE /ticket-types/:id - Deve bloquear a exclusão se já existirem bilhetes vendidos', async () => {
