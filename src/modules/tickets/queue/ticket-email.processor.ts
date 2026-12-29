@@ -102,6 +102,7 @@ export class TicketEmailProcessor extends WorkerHost {
       this.logger.error(
         `Falha ao enviar e-mail com PDF para ${baseTicket.user.email}: ${message}`,
       );
+      throw error;
     }
   }
 }

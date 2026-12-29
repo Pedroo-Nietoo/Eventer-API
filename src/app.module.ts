@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UsersModule } from '@users/users.module';
@@ -47,17 +49,81 @@ import { ExpressAdapter } from '@bull-board/express';
         return {
           connection: {
             host: url.hostname,
-            port: Number(url.port),
+            port: url.port ? Number(url.port) : 6379,
             username: url.username || undefined,
             password: url.password || undefined,
+            tls: url.protocol === 'rediss:' ? {} : undefined,
           },
         };
       },
     }),
 
-    BullBoardModule.forRoot({
-      route: '/queues',
-      adapter: ExpressAdapter,
+    BullBoardModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const nodeEnv = configService.get<string>('NODE_ENV');
+        const user = configService.get<string>('BULL_BOARD_USER');
+        const pass = configService.get<string>('BULL_BOARD_PASS');
+
+        const safeEqual = (a: string, b: string): boolean => {
+          const hashA = createHash('sha256').update(a).digest();
+          const hashB = createHash('sha256').update(b).digest();
+          return timingSafeEqual(hashA, hashB);
+        };
+
+        const middleware = (
+          req: Request,
+          res: Response,
+          next: NextFunction,
+        ): void => {
+          if (user && pass) {
+            const authHeader = req.headers.authorization;
+            if (!authHeader?.startsWith('Basic ')) {
+              res.setHeader('WWW-Authenticate', 'Basic realm="Bull Board"');
+              res.status(401).send('Authentication required');
+              return;
+            }
+
+            const decoded = Buffer.from(authHeader.slice(6), 'base64').toString(
+              'utf8',
+            );
+            const separatorIndex = decoded.indexOf(':');
+            if (separatorIndex === -1) {
+              res.setHeader('WWW-Authenticate', 'Basic realm="Bull Board"');
+              res.status(401).send('Invalid credentials');
+              return;
+            }
+
+            const providedUser = decoded.slice(0, separatorIndex);
+            const providedPass = decoded.slice(separatorIndex + 1);
+            const userMatches = safeEqual(providedUser, user);
+            const passMatches = safeEqual(providedPass, pass);
+
+            if (!userMatches || !passMatches) {
+              res.setHeader('WWW-Authenticate', 'Basic realm="Bull Board"');
+              res.status(401).send('Invalid credentials');
+              return;
+            }
+
+            next();
+            return;
+          }
+
+          if (nodeEnv === 'development' || nodeEnv === 'test') {
+            next();
+            return;
+          }
+
+          res.status(404).send('Not Found');
+        };
+
+        return {
+          route: '/queues',
+          adapter: ExpressAdapter,
+          middleware,
+        };
+      },
     }),
     UsersModule,
     AuthModule,

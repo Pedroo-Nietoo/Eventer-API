@@ -8,7 +8,8 @@ export const databaseConfig: TypeOrmModuleAsyncOptions = {
   useFactory: (configService: ConfigService) => ({
     ...dataSourceOptions,
     entities: [],
-    synchronize: configService.get<boolean>('DB_SYNC'),
+    // Explicit string comparison because 'false' is truthy in JavaScript.
+    synchronize: configService.get<string>('DB_SYNC') === 'true',
     autoLoadEntities: true,
   }),
 };

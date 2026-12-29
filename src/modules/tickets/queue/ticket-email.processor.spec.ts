@@ -201,7 +201,7 @@ describe('TicketEmailProcessor', () => {
   ).not.toHaveBeenCalled();
  });
 
- it('deve logar erro caso a geração do QR Code falhe', async () => {
+ it('deve logar erro e relançar exceção caso a geração do QR Code falhe', async () => {
   const error = new Error('Falha no QR Code');
 
   mockTicketsRepository.findByIdWithRelations.mockResolvedValue(
@@ -212,7 +212,7 @@ describe('TicketEmailProcessor', () => {
    error,
   );
 
-  await processor.process(mockJob);
+  await expect(processor.process(mockJob)).rejects.toThrow(error);
 
   expect(Logger.prototype.error).toHaveBeenCalledWith(
    'Falha ao enviar e-mail com PDF para usuario@teste.com: Falha no QR Code',
@@ -223,7 +223,7 @@ describe('TicketEmailProcessor', () => {
   ).not.toHaveBeenCalled();
  });
 
- it('deve logar erro caso o envio de e-mail falhe', async () => {
+ it('deve logar erro e relançar exceção caso o envio de e-mail falhe', async () => {
   const mockBuffer = Buffer.from('mock-qr-code');
 
   mockTicketsRepository.findByIdWithRelations.mockResolvedValue(
@@ -238,7 +238,7 @@ describe('TicketEmailProcessor', () => {
    'String Error',
   );
 
-  await processor.process(mockJob);
+  await expect(processor.process(mockJob)).rejects.toBe('String Error');
 
   expect(Logger.prototype.error).toHaveBeenCalledWith(
    'Falha ao enviar e-mail com PDF para usuario@teste.com: Erro desconhecido ao processar e-mail',
