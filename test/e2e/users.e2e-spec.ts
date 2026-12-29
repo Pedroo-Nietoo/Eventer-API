@@ -30,9 +30,7 @@ describe('UsersController (e2e)', () => {
 
     dataSource = app.get<DataSource>(getDataSourceToken());
 
-    try {
-      await dataSource.query('TRUNCATE TABLE "users" CASCADE;');
-    } catch (e) { }
+    await dataSource.query('TRUNCATE TABLE "users" CASCADE;');
   });
 
   afterAll(async () => {
