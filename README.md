@@ -177,22 +177,13 @@ $ npm run test:cov
 As verificações de CI (lint, build, testes unitários e de integração) estão definidas em `.github/workflows/ci.yml`.
 
 ### Documentação
-O projeto conta com duas frentes de documentação:
-- A documentação **Swagger** fica disponível no endpoint `/api/docs` quando a aplicação está em execução.
+O projeto conta com três frentes de documentação:
+- A documentação **Swagger** fica disponível localmente no endpoint `/api/docs` quando a aplicação está em execução (em produção, habilite com `ENABLE_SWAGGER=true`).
 - Os **diagramas do projeto** ficam na pasta `docs/diagrams`.
-
-### Demonstração
-Você pode acessar a demonstração da API em [este link](https://eventer-api-dev.onrender.com/api/docs).
-
-> [!NOTE]  
-> A demonstração está hospedada em um serviço gratuito, então pode levar alguns segundos para acordar o servidor caso ele esteja ocioso.
-> Além disso, o banco de dados de demonstração é reiniciado a cada 24 horas, portanto quaisquer dados criados serão perdidos após esse período.
+- A **Wiki técnica** detalha arquitetura, fluxos, banco/LGPD, segurança, operação e runbooks: [Eventer-API Wiki](https://github.com/Pedroo-Nietoo/Eventer-API/wiki).
 
 > [!WARNING]
 > **Notas de segurança:** Nunca defina `DB_SYNC=true` em produção (utilize migrations). O painel de filas Bull Board (`/queues`) fica aberto apenas em `development`/`test` quando `BULL_BOARD_USER` e `BULL_BOARD_PASS` não estão definidos; nos demais ambientes, retorna `404` a menos que ambas as credenciais de Basic Auth estejam configuradas. `JWT_SECRET` é obrigatório na inicialização.
-
-> [!WARNING]
-> A API do Resend utilizada para o envio de e-mails na demonstração possui limite de 100 e-mails por mês, portanto a funcionalidade pode ficar indisponível após o limite ser atingido. Além disso, ela está configurada com um endereço de teste pessoal, de modo que os e-mails não serão entregues em caixas de entrada reais.
 
 ## Licença
 
