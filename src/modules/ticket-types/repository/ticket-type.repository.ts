@@ -57,17 +57,28 @@ export class TicketTypesRepository extends BaseRepository<TicketType> {
     });
   }
 
+  private assertPositiveInteger(quantity: number): void {
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      throw new BadRequestException(
+        'A quantidade deve ser um número inteiro positivo.',
+      );
+    }
+  }
+
   async decrementStock(
     id: string,
     quantity: number,
     manager: EntityManager,
   ): Promise<void> {
+    this.assertPositiveInteger(quantity);
+
     const result = await manager
       .getRepository(TicketType)
       .createQueryBuilder()
       .update(TicketType)
-      .set({ availableQuantity: () => `available_quantity - ${quantity}` })
+      .set({ availableQuantity: () => 'available_quantity - :quantity' })
       .where('id = :id AND available_quantity >= :quantity', { id, quantity })
+      .setParameter('quantity', quantity)
       .execute();
 
     if (result.affected === 0) {
@@ -80,12 +91,15 @@ export class TicketTypesRepository extends BaseRepository<TicketType> {
     quantity: number,
     manager: EntityManager,
   ): Promise<void> {
+    this.assertPositiveInteger(quantity);
+
     await manager
       .getRepository(TicketType)
       .createQueryBuilder()
       .update(TicketType)
-      .set({ availableQuantity: () => `available_quantity + ${quantity}` })
+      .set({ availableQuantity: () => 'available_quantity + :quantity' })
       .where('id = :id', { id })
+      .setParameter('quantity', quantity)
       .execute();
   }
 }
