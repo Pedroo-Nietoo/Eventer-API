@@ -86,5 +86,26 @@ describe('RedisHealthIndicator', () => {
    expect(mockIndicator.down).toHaveBeenCalledWith({ message: 'Unknown error' });
    expect(result).toEqual(expectedDownResult);
   });
+
+  it('deve retornar indicator.down() quando o ping ultrapassar o timeout', async () => {
+   jest.useFakeTimers();
+   const key = 'redis';
+   const expectedDownResult = {
+    redis: { status: 'down', message: 'Redis ping timeout after 1500ms' },
+   };
+
+   mockRedisClient.ping.mockImplementation(() => new Promise(() => {}));
+   mockIndicator.down.mockReturnValue(expectedDownResult);
+
+   const resultPromise = healthIndicator.isHealthy(key);
+   jest.advanceTimersByTime(1500);
+   const result = await resultPromise;
+
+   expect(mockIndicator.down).toHaveBeenCalledWith({
+    message: 'Redis ping timeout after 1500ms',
+   });
+   expect(result).toEqual(expectedDownResult);
+   jest.useRealTimers();
+  });
  });
 });

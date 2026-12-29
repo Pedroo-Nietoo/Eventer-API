@@ -66,6 +66,8 @@ export class CreateOrderUseCase {
       );
     });
 
+    let createdSessionId: string | undefined;
+
     try {
       const session = await this.stripeService.createCheckoutSession({
         orderId: savedOrder.id,
@@ -76,6 +78,8 @@ export class CreateOrderUseCase {
         eventTitle: ticketType.event.title,
         coverImageUrl: ticketType.event.coverImageUrl,
       });
+
+      createdSessionId = session.id;
 
       await this.ordersRepository.updateStripeData(
         savedOrder.id,
@@ -91,17 +95,36 @@ export class CreateOrderUseCase {
     } catch (error) {
       this.logger.error('Erro no Stripe. Iniciando compensação...', error);
 
-      await this.ticketTypesRepository.incrementStock(
-        ticketTypeId,
-        quantity,
-        this.dataSource.manager,
-      );
+      if (createdSessionId) {
+        try {
+          await this.stripeService.expireCheckoutSession(createdSessionId);
+          this.logger.log(
+            `Sessão Stripe ${createdSessionId} expirada após falha ao salvar dados do pedido ${savedOrder.id}.`,
+          );
+        } catch (expireError: unknown) {
+          const message =
+            expireError instanceof Error
+              ? expireError.message
+              : 'Erro desconhecido ao expirar sessão';
+          this.logger.warn(
+            `Não foi possível expirar a sessão Stripe ${createdSessionId} do pedido ${savedOrder.id}. Motivo: ${message}`,
+          );
+        }
+      }
 
-      await this.ordersRepository.updateStatus(
-        savedOrder.id,
-        OrderStatus.FAILED,
-        this.dataSource.manager,
-      );
+      await this.dataSource.transaction(async (manager) => {
+        await this.ticketTypesRepository.incrementStock(
+          ticketTypeId,
+          quantity,
+          manager,
+        );
+
+        await this.ordersRepository.updateStatus(
+          savedOrder.id,
+          OrderStatus.FAILED,
+          manager,
+        );
+      });
 
       throw new InternalServerErrorException(
         'Falha ao iniciar processo de pagamento. Seu ingresso não foi reservado.',

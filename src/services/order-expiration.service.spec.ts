@@ -89,14 +89,24 @@ describe('OrderExpirationService', () => {
    });
   });
 
-  it('deve atualizar o pedido para EXPIRED, devolver estoque e expirar no Stripe', async () => {
+  it('deve atualizar o pedido para EXPIRED, devolver estoque e expirar no Stripe fora da transação', async () => {
    const mockOrders = [{ id: 'order-1', ticketTypeId: 'type-1', quantity: 2, stripeSessionId: 'cs_123' }];
    mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
    mockEntityManager.update.mockResolvedValueOnce({ affected: 1 });
-   mockStripeService.expireCheckoutSession.mockResolvedValueOnce(undefined);
+   const callOrder: string[] = [];
+   mockStripeService.expireCheckoutSession.mockImplementationOnce(async () => {
+    callOrder.push('stripe');
+   });
+   mockDataSource.transaction.mockImplementationOnce(async (cb) => {
+    callOrder.push('tx-start');
+    const result = await cb(mockEntityManager);
+    callOrder.push('tx-end');
+    return result;
+   });
 
    await service.execute();
 
+   expect(callOrder).toEqual(['stripe', 'tx-start', 'tx-end']);
    expect(mockDataSource.transaction).toHaveBeenCalledTimes(1);
    expect(mockEntityManager.update).toHaveBeenCalledWith(
     expect.any(Function),
@@ -108,7 +118,23 @@ describe('OrderExpirationService', () => {
    expect(loggerLogSpy).toHaveBeenCalledWith('Sessão Stripe cs_123 cancelada com sucesso.');
   });
 
-  it('deve processar o banco mesmo se a expiração no Stripe falhar e logar warning', async () => {
+  it('não deve expirar nem devolver estoque se a sessão no Stripe já estiver paga/completa', async () => {
+   const mockOrders = [{ id: 'order-paid', ticketTypeId: 'type-1', quantity: 2, stripeSessionId: 'cs_paid' }];
+   mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
+   mockStripeService.expireCheckoutSession.mockRejectedValueOnce(
+    new Error('This session is already complete and cannot be expired.'),
+   );
+
+   await service.execute();
+
+   expect(mockDataSource.transaction).not.toHaveBeenCalled();
+   expect(ticketTypesRepository.incrementStock).not.toHaveBeenCalled();
+   expect(loggerWarnSpy).toHaveBeenCalledWith(
+    'Sessão Stripe cs_paid do pedido order-paid já está paga/completa. Mantendo pedido como PENDING para reconciliação pelo webhook.',
+   );
+  });
+
+  it('deve processar o banco mesmo se a expiração no Stripe falhar por motivo não pago e logar warning', async () => {
    const mockOrders = [{ id: 'order-fail-stripe', ticketTypeId: 'type-1', quantity: 1, stripeSessionId: 'cs_456' }];
    mockOrderRepository.find.mockResolvedValueOnce(mockOrders);
    mockEntityManager.update.mockResolvedValueOnce({ affected: 1 });

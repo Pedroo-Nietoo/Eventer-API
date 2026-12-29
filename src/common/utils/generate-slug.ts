@@ -1,5 +1,7 @@
 export default function generateSlug(title: string): string {
   let slug = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim()
     .replaceAll(/[^a-z0-9]+/g, '-');

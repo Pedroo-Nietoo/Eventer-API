@@ -24,4 +24,11 @@ describe('generateSlug', () => {
  it('não deve deixar hífens pendurados no começo ou no final', () => {
   expect(generateSlug('---evento-isolado---')).toBe('evento-isolado');
  });
+
+ it('deve remover acentos e diacríticos preservando as letras base', () => {
+  expect(generateSlug('São Paulo')).toBe('sao-paulo');
+  expect(generateSlug('Conferência de Programação & Inovação')).toBe(
+   'conferencia-de-programacao-inovacao',
+  );
+ });
 });

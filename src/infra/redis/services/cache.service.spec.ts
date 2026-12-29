@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { CacheService } from './cache.service';
 import { EventEmitter } from 'events';
 
@@ -122,8 +123,44 @@ describe('CacheService', () => {
       expect(mockRedis.del).not.toHaveBeenCalled();
     });
 
-    it('deve silenciar o erro (fire-and-forget) caso a deleção falhe durante o evento data', async () => {
-      mockRedis.del.mockRejectedValueOnce(new Error('Erro interno no redis.del'));
+    it('deve aguardar todas as deleções pendentes antes de resolver', async () => {
+      let resolveDel!: () => void;
+      let delCompleted = false;
+      mockRedis.del.mockImplementationOnce(
+        () =>
+          new Promise<number>((resolve) => {
+            resolveDel = () => {
+              delCompleted = true;
+              resolve(1);
+            };
+          }),
+      );
+
+      let promiseResolved = false;
+      const promise = service.delByPattern('events:list:*').then(() => {
+        promiseResolved = true;
+      });
+
+      mockStream.emit('data', ['events:list:1']);
+      mockStream.emit('end');
+
+      await Promise.resolve();
+      expect(delCompleted).toBe(false);
+      expect(promiseResolved).toBe(false);
+
+      resolveDel();
+      await promise;
+
+      expect(delCompleted).toBe(true);
+      expect(promiseResolved).toBe(true);
+    });
+
+    it('deve logar o erro caso a deleção falhe durante o evento data', async () => {
+      const loggerErrorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
+      const delError = new Error('Erro interno no redis.del');
+      mockRedis.del.mockRejectedValueOnce(delError);
 
       const mockKeys = ['events:list:1'];
       const promise = service.delByPattern('events:list:*');
@@ -133,6 +170,10 @@ describe('CacheService', () => {
 
       await expect(promise).resolves.toBeUndefined();
       expect(mockRedis.del).toHaveBeenCalledWith(...mockKeys);
+      expect(loggerErrorSpy).toHaveBeenCalledWith(
+        'Erro ao deletar chaves do padrão "events:list:*" no Redis',
+        delError,
+      );
     });
 
     it('deve rejeitar a promise caso ocorra um erro no stream principal', async () => {

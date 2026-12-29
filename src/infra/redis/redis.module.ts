@@ -1,7 +1,14 @@
-import { Global, Module } from '@nestjs/common';
+import {
+  Global,
+  Inject,
+  Logger,
+  Module,
+  OnModuleDestroy,
+} from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import Redis from 'ioredis';
 import { RedisProvider } from './redis.provider';
 import { SessionService } from './services/session.service';
-import { ConfigModule } from '@nestjs/config';
 import { CacheService } from './services/cache.service';
 
 @Global()
@@ -10,4 +17,17 @@ import { CacheService } from './services/cache.service';
   providers: [RedisProvider, SessionService, CacheService],
   exports: [RedisProvider, SessionService, CacheService],
 })
-export class RedisModule {}
+export class RedisModule implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisModule.name);
+
+  constructor(@Inject('REDIS') private readonly redis: Redis) {}
+
+  async onModuleDestroy(): Promise<void> {
+    try {
+      await this.redis.quit();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Erro ao encerrar conexão com o Redis: ${message}`);
+    }
+  }
+}

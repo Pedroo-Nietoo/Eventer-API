@@ -26,6 +26,33 @@ export class OrderExpirationService {
 
     for (const order of expiredOrders) {
       try {
+        if (order.stripeSessionId) {
+          try {
+            await this.stripeService.expireCheckoutSession(
+              order.stripeSessionId,
+            );
+            this.logger.log(
+              `Sessão Stripe ${order.stripeSessionId} cancelada com sucesso.`,
+            );
+          } catch (stripeError: unknown) {
+            if (this.isSessionAlreadyPaidOrComplete(stripeError)) {
+              this.logger.warn(
+                `Sessão Stripe ${order.stripeSessionId} do pedido ${order.id} já está paga/completa. Mantendo pedido como PENDING para reconciliação pelo webhook.`,
+              );
+              continue;
+            }
+
+            const errorMessage =
+              stripeError instanceof Error
+                ? stripeError.message
+                : 'Erro desconhecido no Stripe';
+
+            this.logger.warn(
+              `Não foi possível cancelar sessão no Stripe para o pedido ${order.id}. Motivo: ${errorMessage}`,
+            );
+          }
+        }
+
         await this.dataSource.transaction(async (manager) => {
           const result = await manager.update(
             Order,
@@ -41,26 +68,6 @@ export class OrderExpirationService {
             );
 
             this.logger.log(`Pedido ${order.id} expirado e estoque devolvido.`);
-
-            if (order.stripeSessionId) {
-              try {
-                await this.stripeService.expireCheckoutSession(
-                  order.stripeSessionId,
-                );
-                this.logger.log(
-                  `Sessão Stripe ${order.stripeSessionId} cancelada com sucesso.`,
-                );
-              } catch (stripeError: unknown) {
-                const errorMessage =
-                  stripeError instanceof Error
-                    ? stripeError.message
-                    : 'Erro desconhecido no Stripe';
-
-                this.logger.warn(
-                  `Não foi possível cancelar sessão no Stripe para o pedido ${order.id}. Motivo: ${errorMessage}`,
-                );
-              }
-            }
           }
         });
       } catch (error) {
@@ -70,5 +77,18 @@ export class OrderExpirationService {
         );
       }
     }
+  }
+
+  private isSessionAlreadyPaidOrComplete(error: unknown): boolean {
+    if (!(error instanceof Error)) {
+      return false;
+    }
+
+    const message = error.message.toLowerCase();
+    return (
+      message.includes('complete') ||
+      message.includes('paid') ||
+      message.includes('succeeded')
+    );
   }
 }
