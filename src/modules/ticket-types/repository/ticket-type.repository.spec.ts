@@ -13,6 +13,7 @@ describe('TicketTypesRepository', () => {
     update: jest.fn().mockReturnThis(),
     set: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
+    setParameter: jest.fn().mockReturnThis(),
     execute: jest.fn(),
   };
 
@@ -106,28 +107,57 @@ describe('TicketTypesRepository', () => {
     const ticketTypeId = 'lote-123';
     const quantity = 2;
 
-    it('deve decrementar o estoque com sucesso em uma transação', async () => {
+    it('deve decrementar o estoque com parâmetro nomeado em uma transação', async () => {
       mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 1 });
 
-      await repository.decrementStock(ticketTypeId, quantity, mockEntityManager);
+      await repository.decrementStock(
+        ticketTypeId,
+        quantity,
+        mockEntityManager,
+      );
 
       expect(mockEntityManager.getRepository).toHaveBeenCalledWith(TicketType);
       expect(mockQueryBuilder.update).toHaveBeenCalledWith(TicketType);
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
-        availableQuantity: expect.any(Function),
-      });
+      const setArg = mockQueryBuilder.set.mock.calls[0][0] as {
+        availableQuantity: () => string;
+      };
+      expect(setArg.availableQuantity()).toBe('available_quantity - :quantity');
       expect(mockQueryBuilder.where).toHaveBeenCalledWith(
         'id = :id AND available_quantity >= :quantity',
-        { id: ticketTypeId, quantity }
+        { id: ticketTypeId, quantity },
+      );
+      expect(mockQueryBuilder.setParameter).toHaveBeenCalledWith(
+        'quantity',
+        quantity,
       );
     });
+
+    it.each([0, -1, 1.5, Number.NaN])(
+      'deve lançar BadRequestException para quantidade inválida (%s)',
+      async (invalidQuantity) => {
+        await expect(
+          repository.decrementStock(
+            ticketTypeId,
+            invalidQuantity,
+            mockEntityManager,
+          ),
+        ).rejects.toThrow(
+          new BadRequestException(
+            'A quantidade deve ser um número inteiro positivo.',
+          ),
+        );
+        expect(mockQueryBuilder.execute).not.toHaveBeenCalled();
+      },
+    );
 
     it('deve lançar BadRequestException se o estoque for insuficiente', async () => {
       mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 0 });
 
       await expect(
-        repository.decrementStock(ticketTypeId, quantity, mockEntityManager)
-      ).rejects.toThrow(new BadRequestException('Ingressos insuficientes para este lote.'));
+        repository.decrementStock(ticketTypeId, quantity, mockEntityManager),
+      ).rejects.toThrow(
+        new BadRequestException('Ingressos insuficientes para este lote.'),
+      );
     });
   });
 
@@ -135,18 +165,47 @@ describe('TicketTypesRepository', () => {
     const ticketTypeId = 'lote-456';
     const quantity = 1;
 
-    it('deve incrementar o estoque com sucesso em uma transação', async () => {
+    it('deve incrementar o estoque com parâmetro nomeado em uma transação', async () => {
       mockQueryBuilder.execute.mockResolvedValueOnce({ affected: 1 });
 
-      await repository.incrementStock(ticketTypeId, quantity, mockEntityManager);
+      await repository.incrementStock(
+        ticketTypeId,
+        quantity,
+        mockEntityManager,
+      );
 
       expect(mockEntityManager.getRepository).toHaveBeenCalledWith(TicketType);
       expect(mockQueryBuilder.update).toHaveBeenCalledWith(TicketType);
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
-        availableQuantity: expect.any(Function),
+      const setArg = mockQueryBuilder.set.mock.calls[0][0] as {
+        availableQuantity: () => string;
+      };
+      expect(setArg.availableQuantity()).toBe('available_quantity + :quantity');
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id = :id', {
+        id: ticketTypeId,
       });
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('id = :id', { id: ticketTypeId });
+      expect(mockQueryBuilder.setParameter).toHaveBeenCalledWith(
+        'quantity',
+        quantity,
+      );
       expect(mockQueryBuilder.execute).toHaveBeenCalled();
     });
+
+    it.each([0, -2, 2.5, Number.NaN])(
+      'deve lançar BadRequestException para quantidade inválida (%s)',
+      async (invalidQuantity) => {
+        await expect(
+          repository.incrementStock(
+            ticketTypeId,
+            invalidQuantity,
+            mockEntityManager,
+          ),
+        ).rejects.toThrow(
+          new BadRequestException(
+            'A quantidade deve ser um número inteiro positivo.',
+          ),
+        );
+        expect(mockQueryBuilder.execute).not.toHaveBeenCalled();
+      },
+    );
   });
 });

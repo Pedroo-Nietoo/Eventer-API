@@ -18,6 +18,7 @@ import { JwtAuthGuard } from '@common/guards/jwt-auth.guard';
 import { StorageModule } from '@infra/aws/s3/storage.module';
 import { WinstonModule } from 'nest-winston';
 import { loggerConfigAsync } from '@config/logger.config';
+import { validateEnv } from '@config/env.validation';
 import { HealthModule } from './modules/health/health.module';
 import { AppController } from './modules/app/app.controller';
 import { BullModule } from '@nestjs/bullmq';
@@ -28,6 +29,7 @@ import { ExpressAdapter } from '@bull-board/express';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnv,
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
