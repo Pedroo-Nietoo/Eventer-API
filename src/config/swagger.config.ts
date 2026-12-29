@@ -5,7 +5,7 @@ export function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('Eventer API')
     .setDescription(
-      'REST API for event management, geolocation discovery, ticketing, and order processing.',
+      'API REST para gerenciamento de eventos, descoberta por geolocalização, emissão de ingressos e processamento de pedidos.',
     )
     .setVersion('1.0')
     .addBearerAuth({
@@ -14,7 +14,7 @@ export function setupSwagger(app: INestApplication): void {
       bearerFormat: 'Opaque Token',
       name: 'Authorization',
       description:
-        'Enter the phantom opaque Bearer token returned by the login endpoint (resolved to an internal JWT via Redis).',
+        'Informe o Opaque Bearer Token (phantom token) retornado pelo endpoint de login (resolvido para um JWT interno via Redis).',
       in: 'header',
     })
     .build();

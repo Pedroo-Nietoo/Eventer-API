@@ -14,7 +14,7 @@ export const SwaggerHealthController = {
       ApiOperation({
         summary: 'Verifica a saúde da aplicação (Público)',
         description:
-          'Verifica e devolve o estado atual da API e das suas dependências críticas, incluindo o Banco de Dados (TypeORM), Redis, utilização de Memória e espaço em Disco. Rota pública.',
+          'Verifica e retorna o estado atual da API e de suas dependências críticas, incluindo Banco de Dados (TypeORM), Redis, utilização de memória e espaço em disco. Rota pública.',
       }),
       ApiOkResponse({
         description:

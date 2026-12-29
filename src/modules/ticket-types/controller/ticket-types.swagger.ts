@@ -38,7 +38,7 @@ export const SwaggerTicketTypeController = {
       }),
       ApiForbiddenResponse({ description: 'Acesso negado. Sem permissão.' }),
       ApiInternalServerErrorResponse({
-        description: 'Erro interno no servidor.',
+        description: 'Erro interno do servidor.',
       }),
     ),
 

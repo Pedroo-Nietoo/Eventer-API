@@ -14,7 +14,7 @@ participant "Stripe API" as Stripe
 User -> Front: Clicar em "Comprar"
 Front -> Controller: POST /orders
 Controller -> CreateOrder: execute()
-CreateOrder -> CreateOrder: DB Transaction (Reserva Estoque)
+CreateOrder -> CreateOrder: Transação no BD (Reserva Estoque)
 CreateOrder -> Stripe: createCheckoutSession()
 CreateOrder --> Front: Retorna URL
 Front -> Stripe: Redireciona para Pagamento
@@ -29,7 +29,7 @@ Controller --> Stripe: HTTP 201 Created
 
 alt job.name == 'complete-order-job'
     Redis -> CompleteOrder: Processa Job
-    CompleteOrder -> CompleteOrder: DB Transaction (Status PAID)
+    CompleteOrder -> CompleteOrder: Transação no BD (Status PAID)
     CompleteOrder -> CreateTicket: execute(batch)
 
     loop Para cada ingresso na quantidade
@@ -43,6 +43,6 @@ alt job.name == 'complete-order-job'
     Mail -> Mail: Puppeteer gera PDF
     Mail -> Mail: Resend envia E-mail
 else job.name == 'expire-order-job'
-    Redis -> Redis: OrdersProcessor (DB Transaction: PENDING -> EXPIRED + devolve estoque)
+    Redis -> Redis: OrdersProcessor (Transação no BD: PENDING -> EXPIRED + devolve estoque)
 end
 @enduml

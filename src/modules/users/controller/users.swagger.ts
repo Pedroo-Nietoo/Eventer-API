@@ -96,7 +96,7 @@ export const SwaggerUserController = {
       ApiOperation({
         summary: 'Busca o perfil do usuário logado',
         description:
-          'Retorna os dados do próprio usuário autenticado com base no token JWT ativo.',
+          'Retorna os dados do próprio usuário autenticado com base no token Bearer ativo.',
       }),
       ApiOkResponse({ type: UserResponseDto }),
       ApiUnauthorizedResponse({

@@ -13,7 +13,7 @@ Service -> DB: Busca pedidos PENDING criados há > 15m
 DB --> Service: Lista de Pedidos
 
 loop Para cada pedido expirado
-    Service -> DB: Atualiza para EXPIRED (Transaction)
+    Service -> DB: Atualiza para EXPIRED (Transação)
     
     alt Atualização com sucesso
         Service -> DB: Incrementa available_quantity (Devolve)
