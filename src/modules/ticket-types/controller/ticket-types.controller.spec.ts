@@ -1,3 +1,5 @@
+import { HttpStatus } from '@nestjs/common';
+import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TicketTypesController } from './ticket-types.controller';
 import { CreateTicketTypeUseCase } from '@ticket-types/use-cases/create-ticket-type.usecase';
@@ -123,6 +125,14 @@ describe('TicketTypesController', () => {
 
       expect(deleteTicketTypeUseCase.execute).toHaveBeenCalledWith(id, userId, role);
       expect(result).toBeUndefined();
+    });
+
+    it('deve retornar status HTTP 204 NO_CONTENT', () => {
+      const httpCode = Reflect.getMetadata(
+        HTTP_CODE_METADATA,
+        TicketTypesController.prototype.remove,
+      );
+      expect(httpCode).toBe(HttpStatus.NO_CONTENT);
     });
   });
 });

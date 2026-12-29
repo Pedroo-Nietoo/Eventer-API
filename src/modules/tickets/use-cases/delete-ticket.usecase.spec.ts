@@ -113,6 +113,9 @@ describe('DeleteTicketUseCase', () => {
       expect(mockCacheService.del).toHaveBeenCalledWith(
         'ticket-types:id:type-1',
       );
+      expect(mockCacheService.del).not.toHaveBeenCalledWith(
+        'events:id:undefined',
+      );
       expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
         'ticket-types:event:*',
       );

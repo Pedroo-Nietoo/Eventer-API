@@ -119,13 +119,18 @@ export class DeleteTicketUseCase {
       ? TICKET_TYPE_CACHE_KEYS.listByEventPattern(eventId)
       : TICKET_TYPE_CACHE_KEYS.allListsPattern;
 
+    const invalidationPromises: Promise<unknown>[] = [
+      this.cacheService.del(TICKET_TYPE_CACHE_KEYS.byId(ticketTypeId)),
+      this.cacheService.delByPattern(listPattern),
+      this.cacheService.delByPattern('events:list:*'),
+    ];
+
+    if (eventId) {
+      invalidationPromises.push(this.cacheService.del(`events:id:${eventId}`));
+    }
+
     try {
-      await Promise.all([
-        this.cacheService.del(TICKET_TYPE_CACHE_KEYS.byId(ticketTypeId)),
-        this.cacheService.delByPattern(listPattern),
-        this.cacheService.del(`events:id:${eventId}`),
-        this.cacheService.delByPattern('events:list:*'),
-      ]);
+      await Promise.all(invalidationPromises);
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Erro desconhecido';

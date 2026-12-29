@@ -15,18 +15,18 @@ export enum AllowedFolders {
 export class GenerateUploadUrlDto {
   @ApiProperty({
     example: 'banner.jpg',
-    description: 'Nome original do ficheiro',
+    description: 'Nome original do arquivo',
   })
   @IsNotEmpty({ message: 'O nome do arquivo é obrigatório.' })
   @IsString({ message: 'O nome do arquivo deve ser um texto válido.' })
   @Matches(/\.(jpg|jpeg|png|webp)$/i, {
-    message: 'Extensão de ficheiro não permitida. Use jpg, png ou webp.',
+    message: 'Extensão de arquivo não permitida. Use jpg, png ou webp.',
   })
   fileName: string;
 
   @ApiProperty({
     enum: AllowedMimeTypes,
-    description: 'Tipo MIME do ficheiro',
+    description: 'Tipo MIME do arquivo',
   })
   @IsNotEmpty({ message: 'O tipo MIME do arquivo é obrigatório.' })
   @IsEnum(AllowedMimeTypes, {
