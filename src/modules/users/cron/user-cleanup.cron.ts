@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import * as bcrypt from 'bcrypt';
+import * as crypto from 'node:crypto';
 import { UsersRepository } from '@users/repository/users.repository';
 import { MailService } from '@services/mail/mail.service';
 
@@ -76,10 +78,29 @@ export class UserCleanupCron {
 
     for (const user of usersToDelete) {
       try {
-        await this.usersRepository.hardDelete(user.id);
-        this.logger.log(
-          `Utilizador ${user.id} (${user.email}) eliminado permanentemente do sistema.`,
+        const hasRelations = await this.usersRepository.hasRelatedRecords(
+          user.id,
         );
+
+        if (hasRelations) {
+          const randomPassword = await bcrypt.hash(
+            crypto.randomBytes(32).toString('hex'),
+            10,
+          );
+          await this.usersRepository.anonymizeUser(user.id, {
+            username: `deleted-user-${user.id.slice(0, 8)}`,
+            email: `deleted+${user.id}@anonymized.local`,
+            password: randomPassword,
+          });
+          this.logger.log(
+            `Utilizador ${user.id} anonimizado por possuir registros vinculados (LGPD).`,
+          );
+        } else {
+          await this.usersRepository.hardDelete(user.id);
+          this.logger.log(
+            `Utilizador ${user.id} (${user.email}) eliminado permanentemente do sistema.`,
+          );
+        }
       } catch (error) {
         this.logger.error(
           `Falha ao eliminar permanentemente o utilizador ${user.id} (${user.email}):`,

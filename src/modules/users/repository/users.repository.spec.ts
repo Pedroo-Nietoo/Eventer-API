@@ -22,6 +22,8 @@ describe('UsersRepository', () => {
     find: jest.fn(),
     restore: jest.fn(),
     delete: jest.fn(),
+    update: jest.fn(),
+    query: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -96,6 +98,62 @@ describe('UsersRepository', () => {
       await repository.findByIdWithDeleted('uuid-3');
       expect(typeormRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'uuid-3' },
+        withDeleted: true,
+      });
+    });
+  });
+
+  describe('LGPD anonymization helpers', () => {
+    it('deve retornar true quando o utilizador possui registros vinculados', async () => {
+      mockTypeORMRepo.query.mockResolvedValueOnce([{ has_relations: true }]);
+
+      const result = await repository.hasRelatedRecords('uuid-linked');
+
+      expect(result).toBe(true);
+      expect(typeormRepo.query).toHaveBeenCalledWith(expect.any(String), [
+        'uuid-linked',
+      ]);
+    });
+
+    it('deve retornar false quando o utilizador não possui registros vinculados', async () => {
+      mockTypeORMRepo.query.mockResolvedValueOnce([{ has_relations: false }]);
+
+      const result = await repository.hasRelatedRecords('uuid-orphan');
+
+      expect(result).toBe(false);
+    });
+
+    it('deve anonimizar os dados pessoais mantendo deletedAt intacto', async () => {
+      await repository.anonymizeUser('uuid-123', {
+        username: 'deleted-user-uuid-123',
+        email: 'deleted+uuid-123@anonymized.local',
+        password: 'hashed-random-password',
+      });
+
+      expect(typeormRepo.update).toHaveBeenCalledWith(
+        { id: 'uuid-123' },
+        {
+          username: 'deleted-user-uuid-123',
+          email: 'deleted+uuid-123@anonymized.local',
+          profilePicture: expect.any(Function),
+          password: 'hashed-random-password',
+        },
+      );
+      const updatePayload = mockTypeORMRepo.update.mock.calls[0][1];
+      expect(updatePayload.profilePicture()).toBe('NULL');
+    });
+
+    it('deve excluir contas já anonimizadas ao buscar expirados para limpeza', async () => {
+      const maxDate = new Date('2026-05-11T12:00:00.000Z');
+      mockTypeORMRepo.find.mockResolvedValueOnce([]);
+
+      await repository.findExpiredForHardDelete(maxDate);
+
+      expect(typeormRepo.find).toHaveBeenCalledWith({
+        where: {
+          deletedAt: expect.anything(),
+          email: expect.anything(),
+        },
         withDeleted: true,
       });
     });
