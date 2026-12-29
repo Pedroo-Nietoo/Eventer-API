@@ -1,193 +1,301 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UpdateOrderUseCase } from './update-order.usecase';
-import { OrdersRepository } from '@orders/repository/orders.repository';
-import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
+import {
+  ConflictException,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { UpdateOrderUseCase } from './update-order.usecase';
+import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { OrderMapper } from '@orders/mappers/order.mapper';
 import { OrderStatus } from '@common/enums/order-status.enum';
-import {
-  NotFoundException,
-  BadRequestException,
-  InternalServerErrorException,
-  Logger
-} from '@nestjs/common';
+import { Order } from '@orders/entities/order.entity';
+import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
+import { UpdateOrderDto } from '@orders/dto/update-order.dto';
 
 describe('UpdateOrderUseCase', () => {
   let useCase: UpdateOrderUseCase;
-  let ordersRepository: OrdersRepository;
-  let ticketTypesRepository: TicketTypesRepository;
 
   const mockManager = {
-    save: jest.fn(),
-  } as unknown as EntityManager;
-
-  const mockOrdersRepository = {
-    findById: jest.fn(),
-    save: jest.fn(),
-  };
+    findOne: jest.fn(),
+    update: jest.fn(),
+    count: jest.fn(),
+  } as unknown as jest.Mocked<Pick<EntityManager, 'findOne' | 'update' | 'count'>>;
 
   const mockTicketTypesRepository = {
     incrementStock: jest.fn(),
   };
 
   const mockDataSource = {
-    transaction: jest.fn().mockImplementation(async (cb) => cb(mockManager)),
+    transaction: jest.fn(),
   };
+
+  const orderId = 'order-123';
+  const baseOrder: Order = {
+    id: orderId,
+    userId: 'user-1',
+    ticketTypeId: 'ticket-type-1',
+    quantity: 2,
+    totalPrice: 100,
+    unitPrice: 50,
+    status: OrderStatus.PENDING,
+  } as Order;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UpdateOrderUseCase,
-        { provide: OrdersRepository, useValue: mockOrdersRepository },
         { provide: TicketTypesRepository, useValue: mockTicketTypesRepository },
         { provide: DataSource, useValue: mockDataSource },
       ],
     }).compile();
 
     useCase = module.get<UpdateOrderUseCase>(UpdateOrderUseCase);
-    ordersRepository = module.get<OrdersRepository>(OrdersRepository);
-    ticketTypesRepository = module.get<TicketTypesRepository>(TicketTypesRepository);
 
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });
+    mockDataSource.transaction.mockImplementation(
+      async (cb: (manager: EntityManager) => Promise<unknown>) =>
+        cb(mockManager as unknown as EntityManager),
+    );
 
-    jest.spyOn(OrderMapper, 'toResponse').mockImplementation((val) => val as any);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest
+      .spyOn(OrderMapper, 'toResponse')
+      .mockImplementation((val) => val as never);
   });
 
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  describe('execute', () => {
-    const orderId = 'order-123';
-    const mockOrder = {
-      id: orderId,
+  it('deve adquirir lock pessimista sem joins e lançar NotFoundException se o pedido não existir', async () => {
+    mockManager.findOne.mockResolvedValueOnce(null);
+
+    await expect(
+      useCase.execute(orderId, { status: OrderStatus.PAID }),
+    ).rejects.toThrow(
+      new NotFoundException(`Pedido com o ID ${orderId} não encontrado.`),
+    );
+
+    expect(mockDataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(mockManager.findOne).toHaveBeenCalledWith(Order, {
+      where: { id: orderId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  });
+
+  it('deve retornar o pedido original se o DTO for vazio', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+
+    const result = await useCase.execute(orderId, {} as UpdateOrderDto);
+
+    expect(mockManager.update).not.toHaveBeenCalled();
+    expect(mockTicketTypesRepository.incrementStock).not.toHaveBeenCalled();
+    expect(result).toEqual(baseOrder);
+  });
+
+  it('deve atualizar campos sem mudar status usando UPDATE condicional dentro da transação', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+    mockManager.update.mockResolvedValueOnce({ affected: 1 } as never);
+
+    const result = await useCase.execute(orderId, { quantity: 5 });
+
+    expect(mockManager.update).toHaveBeenCalledWith(
+      Order,
+      { id: orderId, status: OrderStatus.PENDING },
+      { quantity: 5 },
+    );
+    expect(mockTicketTypesRepository.incrementStock).not.toHaveBeenCalled();
+    expect(result).toEqual(expect.objectContaining({ quantity: 5 }));
+  });
+
+  it('deve retornar sem UPDATE se o novo status for igual ao atual e não houver outros campos', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+
+    const result = await useCase.execute(orderId, {
       status: OrderStatus.PENDING,
-      totalPrice: 100,
-      ticketTypeId: 'ticket-1',
-      quantity: 2,
-    } as any;
-
-    it('deve lançar NotFoundException se o pedido não existir', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(null);
-
-      await expect(useCase.execute(orderId, { status: OrderStatus.PAID }))
-        .rejects.toThrow(new NotFoundException(`Pedido com o ID ${orderId} não encontrado.`));
     });
 
-    it('deve retornar o pedido original se o DTO for vazio (!dto ou sem chaves)', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
+    expect(mockManager.update).not.toHaveBeenCalled();
+    expect(result).toEqual(baseOrder);
+  });
 
-      const result = await useCase.execute(orderId, {} as any);
+  it('deve permitir transição PENDING -> PAID sem devolver estoque nem cancelar tickets', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+    mockManager.update.mockResolvedValueOnce({ affected: 1 } as never);
 
-      expect(mockOrdersRepository.save).not.toHaveBeenCalled();
-      expect(result).toEqual(mockOrder);
-    });
+    const result = await useCase.execute(orderId, { status: OrderStatus.PAID });
 
-    it('deve salvar direto se DTO tiver campos, mas nenhum status (!newStatus)', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      mockOrdersRepository.save.mockResolvedValueOnce({ ...mockOrder, quantity: 5 });
+    expect(mockManager.update).toHaveBeenCalledWith(
+      Order,
+      { id: orderId, status: OrderStatus.PENDING },
+      { status: OrderStatus.PAID },
+    );
+    expect(mockManager.count).not.toHaveBeenCalled();
+    expect(mockTicketTypesRepository.incrementStock).not.toHaveBeenCalled();
+    expect(result).toEqual(expect.objectContaining({ status: OrderStatus.PAID }));
+  });
 
-      await useCase.execute(orderId, { quantity: 5 } as any);
+  it.each([OrderStatus.CANCELLED, OrderStatus.EXPIRED, OrderStatus.FAILED])(
+    'deve devolver estoque atomicamente na transição PENDING -> %s',
+    async (targetStatus) => {
+      mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+      mockManager.update.mockResolvedValueOnce({ affected: 1 } as never);
+      mockTicketTypesRepository.incrementStock.mockResolvedValueOnce(undefined);
 
-      expect(mockOrdersRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ quantity: 5 })
+      const result = await useCase.execute(orderId, { status: targetStatus });
+
+      expect(mockManager.update).toHaveBeenCalledWith(
+        Order,
+        { id: orderId, status: OrderStatus.PENDING },
+        { status: targetStatus },
       );
-      expect(mockDataSource.transaction).not.toHaveBeenCalled();
-    });
-
-    it('deve salvar direto se o novo status for igual ao antigo (oldStatus === newStatus)', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      mockOrdersRepository.save.mockResolvedValueOnce(mockOrder);
-
-      await useCase.execute(orderId, { status: OrderStatus.PENDING });
-
-      expect(mockOrdersRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: OrderStatus.PENDING })
-      );
-      expect(mockDataSource.transaction).not.toHaveBeenCalled();
-    });
-
-    it('deve impedir a alteração de um pedido PAID para um status que não seja CANCELLED ou REFUNDED', async () => {
-      const paidOrder = { ...mockOrder, status: OrderStatus.PAID };
-      mockOrdersRepository.findById.mockResolvedValueOnce(paidOrder);
-
-      await expect(useCase.execute(orderId, { status: OrderStatus.PENDING }))
-        .rejects.toThrow(new BadRequestException('Um pedido pago só pode ser alterado para CANCELLED ou REFUNDED.'));
-
-      expect(mockOrdersRepository.save).not.toHaveBeenCalled();
-    });
-
-    it('deve usar transação e devolver estoque se for cancelado/expirado (needsToReturnStock = true)', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      const updatedOrder = { ...mockOrder, status: OrderStatus.CANCELLED };
-      (mockManager.save as jest.Mock).mockResolvedValueOnce(updatedOrder);
-
-      await useCase.execute(orderId, { status: OrderStatus.CANCELLED });
-
-      expect(mockDataSource.transaction).toHaveBeenCalled();
-
       expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
-        mockOrder.ticketTypeId,
-        mockOrder.quantity,
-        mockManager
+        baseOrder.ticketTypeId,
+        baseOrder.quantity,
+        mockManager,
+      );
+      expect(mockManager.count).not.toHaveBeenCalled();
+      expect(result).toEqual(expect.objectContaining({ status: targetStatus }));
+    },
+  );
+
+  it.each([OrderStatus.CANCELLED, OrderStatus.REFUNDED])(
+    'deve cancelar tickets VALID e devolver estoque na transição PAID -> %s quando não houver tickets USED',
+    async (targetStatus) => {
+      mockManager.findOne.mockResolvedValueOnce({
+        ...baseOrder,
+        status: OrderStatus.PAID,
+      });
+      mockManager.count.mockResolvedValueOnce(0);
+      mockManager.update
+        .mockResolvedValueOnce({ affected: 1 } as never)
+        .mockResolvedValueOnce({ affected: 2 } as never);
+      mockTicketTypesRepository.incrementStock.mockResolvedValueOnce(undefined);
+
+      const result = await useCase.execute(orderId, { status: targetStatus });
+
+      expect(mockManager.count).toHaveBeenCalledWith(Ticket, {
+        where: {
+          user: { id: baseOrder.userId },
+          ticketType: { id: baseOrder.ticketTypeId },
+          status: TicketStatus.USED,
+        },
+      });
+      expect(mockManager.update).toHaveBeenNthCalledWith(
+        1,
+        Order,
+        { id: orderId, status: OrderStatus.PAID },
+        { status: targetStatus },
+      );
+      expect(mockManager.update).toHaveBeenNthCalledWith(
+        2,
+        Ticket,
+        {
+          user: { id: baseOrder.userId },
+          ticketType: { id: baseOrder.ticketTypeId },
+          status: TicketStatus.VALID,
+        },
+        { status: TicketStatus.CANCELLED },
+      );
+      expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
+        baseOrder.ticketTypeId,
+        baseOrder.quantity,
+        mockManager,
+      );
+      expect(result).toEqual(expect.objectContaining({ status: targetStatus }));
+    },
+  );
+
+  it.each([OrderStatus.CANCELLED, OrderStatus.REFUNDED])(
+    'deve bloquear PAID -> %s com ConflictException se houver ingressos USED',
+    async (targetStatus) => {
+      mockManager.findOne.mockResolvedValueOnce({
+        ...baseOrder,
+        status: OrderStatus.PAID,
+      });
+      mockManager.count.mockResolvedValueOnce(1);
+
+      await expect(
+        useCase.execute(orderId, { status: targetStatus }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockManager.update).not.toHaveBeenCalled();
+      expect(mockTicketTypesRepository.incrementStock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [OrderStatus.PAID, OrderStatus.PENDING],
+    [OrderStatus.PAID, OrderStatus.EXPIRED],
+    [OrderStatus.PAID, OrderStatus.FAILED],
+    [OrderStatus.CANCELLED, OrderStatus.PENDING],
+    [OrderStatus.CANCELLED, OrderStatus.PAID],
+    [OrderStatus.EXPIRED, OrderStatus.PENDING],
+    [OrderStatus.EXPIRED, OrderStatus.PAID],
+    [OrderStatus.FAILED, OrderStatus.PENDING],
+    [OrderStatus.REFUNDED, OrderStatus.PAID],
+    [OrderStatus.REFUNDED, OrderStatus.CANCELLED],
+  ])(
+    'deve bloquear transição inválida %s -> %s com ConflictException',
+    async (fromStatus, toStatus) => {
+      mockManager.findOne.mockResolvedValueOnce({
+        ...baseOrder,
+        status: fromStatus,
+      });
+
+      await expect(
+        useCase.execute(orderId, { status: toStatus }),
+      ).rejects.toThrow(
+        new ConflictException(
+          `Transição de status inválida de ${fromStatus} para ${toStatus}.`,
+        ),
       );
 
-      expect(mockManager.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: OrderStatus.CANCELLED })
-      );
-      expect(mockOrdersRepository.save).not.toHaveBeenCalled();
-    });
+      expect(mockManager.update).not.toHaveBeenCalled();
+      expect(mockTicketTypesRepository.incrementStock).not.toHaveBeenCalled();
+    },
+  );
 
-    it('deve atualizar o status sem transação se não precisar devolver estoque (needsToReturnStock = false)', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      const updatedOrder = { ...mockOrder, status: OrderStatus.PAID };
-      mockOrdersRepository.save.mockResolvedValueOnce(updatedOrder);
+  it('deve lançar ConflictException se UPDATE condicional retornar affected = 0 (concorrência)', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+    mockManager.update.mockResolvedValueOnce({ affected: 0 } as never);
 
-      await useCase.execute(orderId, { status: OrderStatus.PAID });
+    await expect(
+      useCase.execute(orderId, { status: OrderStatus.CANCELLED }),
+    ).rejects.toThrow(ConflictException);
 
-      expect(mockDataSource.transaction).not.toHaveBeenCalled();
-      expect(mockOrdersRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: OrderStatus.PAID })
-      );
-    });
+    expect(mockTicketTypesRepository.incrementStock).not.toHaveBeenCalled();
+  });
 
-    it('deve repassar NotFoundException caso ela seja lançada de dentro do try', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      mockOrdersRepository.save.mockRejectedValueOnce(new NotFoundException('Teste'));
+  it('deve lançar InternalServerErrorException e logar stack trace se ocorrer erro inesperado (Error)', async () => {
+    const dbError = new Error('Database connection failed');
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+    mockManager.update.mockRejectedValueOnce(dbError);
+    const loggerSpy = jest.spyOn(Logger.prototype, 'error');
 
-      await expect(useCase.execute(orderId, { status: OrderStatus.PAID }))
-        .rejects.toThrow(NotFoundException);
-    });
+    await expect(
+      useCase.execute(orderId, { status: OrderStatus.PAID }),
+    ).rejects.toThrow(InternalServerErrorException);
 
-    it('deve lançar InternalServerErrorException e extrair .stack se o erro for instância de Error', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      const dbError = new Error('Database connection failed');
-      mockOrdersRepository.save.mockRejectedValueOnce(dbError);
+    expect(loggerSpy).toHaveBeenCalledWith(
+      expect.stringContaining(`Erro ao atualizar pedido ID=${orderId}`),
+      dbError.stack,
+    );
+  });
 
-      const loggerSpy = jest.spyOn(Logger.prototype, 'error');
+  it('deve lançar InternalServerErrorException e logar mensagem padrão se o erro não for Error', async () => {
+    mockManager.findOne.mockResolvedValueOnce({ ...baseOrder });
+    mockManager.update.mockRejectedValueOnce('Falha desconhecida');
+    const loggerSpy = jest.spyOn(Logger.prototype, 'error');
 
-      await expect(useCase.execute(orderId, { status: OrderStatus.PAID }))
-        .rejects.toThrow(InternalServerErrorException);
+    await expect(
+      useCase.execute(orderId, { status: OrderStatus.PAID }),
+    ).rejects.toThrow(InternalServerErrorException);
 
-      expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining(`Erro ao atualizar pedido ID=${orderId}`),
-        dbError.stack
-      );
-    });
-
-    it('deve lançar InternalServerErrorException e logar mensagem genérica se o erro NÃO for instância de Error', async () => {
-      mockOrdersRepository.findById.mockResolvedValueOnce(mockOrder);
-      mockOrdersRepository.save.mockRejectedValueOnce('Apenas uma string de erro');
-
-      const loggerSpy = jest.spyOn(Logger.prototype, 'error');
-
-      await expect(useCase.execute(orderId, { status: OrderStatus.PAID }))
-        .rejects.toThrow(InternalServerErrorException);
-
-      expect(loggerSpy).toHaveBeenCalledWith(
-        expect.stringContaining(`Erro ao atualizar pedido ID=${orderId}`),
-        'Sem stack trace disponível'
-      );
-    });
+    expect(loggerSpy).toHaveBeenCalledWith(
+      expect.stringContaining(`Erro ao atualizar pedido ID=${orderId}`),
+      'Sem stack trace disponível',
+    );
   });
 });
