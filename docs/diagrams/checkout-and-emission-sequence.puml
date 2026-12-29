@@ -19,22 +19,30 @@ CreateOrder -> Stripe: createCheckoutSession()
 CreateOrder --> Front: Retorna URL
 Front -> Stripe: Redireciona para Pagamento
 
-Stripe -> Controller: POST webhook (completed)
-Controller -> Redis: add('complete-order-job')
-Controller --> Stripe: HTTP 200 OK
-
-Redis -> CompleteOrder: Processa Job
-CompleteOrder -> CompleteOrder: DB Transaction (Status PAID)
-CompleteOrder -> CreateTicket: execute(batch)
-
-loop Para cada ingresso na quantidade
-    CreateTicket -> CreateTicket: Gera Token
-    CreateTicket -> CreateTicket: Cria Entidade Ticket
+Stripe -> Controller: POST webhook (completed | expired)
+alt checkout.session.completed
+    Controller -> Redis: add('complete-order-job', { orderId }, { jobId: 'stripe-' + event.id })
+else checkout.session.expired
+    Controller -> Redis: add('expire-order-job', { orderId }, { jobId: 'stripe-' + event.id })
 end
+Controller --> Stripe: HTTP 201 Created
 
-CreateTicket -> Redis: add('send-ticket-email-job')
+alt job.name == 'complete-order-job'
+    Redis -> CompleteOrder: Processa Job
+    CompleteOrder -> CompleteOrder: DB Transaction (Status PAID)
+    CompleteOrder -> CreateTicket: execute(batch)
 
-Redis -> Mail: Processa envio
-Mail -> Mail: Puppeteer gera PDF
-Mail -> Mail: Resend envia E-mail
+    loop Para cada ingresso na quantidade
+        CreateTicket -> CreateTicket: Gera Token
+        CreateTicket -> CreateTicket: Cria Entidade Ticket
+    end
+
+    CreateTicket -> Redis: add('send-ticket-email-job')
+
+    Redis -> Mail: Processa envio
+    Mail -> Mail: Puppeteer gera PDF
+    Mail -> Mail: Resend envia E-mail
+else job.name == 'expire-order-job'
+    Redis -> Redis: OrdersProcessor (DB Transaction: PENDING -> EXPIRED + devolve estoque)
+end
 @enduml

@@ -6,6 +6,7 @@ import {
   ApiNoContentResponse,
   ApiTags,
   ApiBearerAuth,
+  ApiSecurity,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiUnauthorizedResponse,
@@ -59,10 +60,11 @@ export const SwaggerOrderController = {
 
   Webhook: () =>
     applyDecorators(
+      ApiSecurity({}),
       ApiOperation({
         summary: 'Webhook do Stripe',
         description:
-          'Endpoint público para receber eventos do Stripe (ex: checkout.session.completed e checkout.session.expired).',
+          'Endpoint público (não requer Bearer JWT; validado via header `stripe-signature`) para receber eventos do Stripe (`checkout.session.completed` e `checkout.session.expired`). Reentregas do mesmo evento são deduplicadas via `jobId` na fila.',
       }),
       ApiCreatedResponse({
         description:

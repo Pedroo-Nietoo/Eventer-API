@@ -94,6 +94,7 @@ export class OrdersController {
           'complete-order-job',
           { orderId },
           {
+            jobId: `stripe-${event.id}`,
             attempts: 5,
             backoff: { type: 'exponential', delay: 2000 },
           },
@@ -112,7 +113,11 @@ export class OrdersController {
         await this.ordersQueue.add(
           'expire-order-job',
           { orderId },
-          { attempts: 3, backoff: { type: 'exponential', delay: 2000 } },
+          {
+            jobId: `stripe-${event.id}`,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 2000 },
+          },
         );
       }
     }
