@@ -18,6 +18,7 @@ import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { UserRole } from '@common/enums/role.enum';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
+import { TICKET_TYPE_CACHE_KEYS } from '@ticket-types/constants/ticket-type-cache.keys';
 
 export interface TicketEmailPayload {
   ticketId: string;
@@ -182,8 +183,10 @@ export class CreateTicketUseCase {
   ): Promise<void> {
     try {
       await Promise.all([
-        this.cacheService.del(`ticket-types:id:${ticketTypeId}`),
-        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(TICKET_TYPE_CACHE_KEYS.byId(ticketTypeId)),
+        this.cacheService.delByPattern(
+          TICKET_TYPE_CACHE_KEYS.listByEventPattern(eventId),
+        ),
         this.cacheService.del(`events:id:${eventId}`),
         this.cacheService.delByPattern('events:list:*'),
       ]);

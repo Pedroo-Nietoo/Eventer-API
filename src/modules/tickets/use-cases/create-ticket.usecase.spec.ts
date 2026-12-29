@@ -133,8 +133,14 @@ describe('CreateTicketUseCase', () => {
       expect(mockDispatchTicketEmailUseCase.execute).toHaveBeenCalledWith([
         { ticketId: 't-1', token: 'token-1', attendeeName: 'João Silva' },
       ]);
-      expect(mockCacheService.del).toHaveBeenCalled();
-      expect(mockCacheService.delByPattern).toHaveBeenCalled();
+      expect(mockCacheService.del).toHaveBeenCalledWith('ticket-types:id:type-1');
+      expect(mockCacheService.del).toHaveBeenCalledWith('events:id:event-1');
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'ticket-types:event:event-1:*',
+      );
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'events:list:*',
+      );
       expect(result).toHaveLength(1);
 
       mapperSpy.mockRestore();

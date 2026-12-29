@@ -105,7 +105,16 @@ describe('UpdateTicketUseCase', () => {
       );
       expect(mockQueryRunner.manager.save).toHaveBeenCalled();
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalled();
-      expect(mockCacheService.delByPattern).toHaveBeenCalled();
+      expect(mockCacheService.del).toHaveBeenCalledWith(
+        'ticket-types:id:type-1',
+      );
+      expect(mockCacheService.del).toHaveBeenCalledWith('events:id:event-1');
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'ticket-types:event:event-1:*',
+      );
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'events:list:*',
+      );
       expect(result).toBeDefined();
     });
 
@@ -465,7 +474,44 @@ describe('UpdateTicketUseCase', () => {
         1,
         mockQueryRunner.manager,
       );
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'ticket-types:event:event-1:*',
+      );
       expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+    });
+
+    it('deve usar fallback ticket-types:event:* quando eventId não estiver disponível', async () => {
+      const ticketWithoutEvent = {
+        id: ticketId,
+        status: TicketStatus.VALID,
+        user: { id: ownerId },
+        ticketType: {
+          id: 'type-1',
+          event: undefined,
+        },
+      };
+      mockQueryRunner.manager.findOne
+        .mockResolvedValueOnce({ id: ticketId })
+        .mockResolvedValueOnce(ticketWithoutEvent)
+        .mockResolvedValueOnce({
+          ...ticketWithoutEvent,
+          status: TicketStatus.USED,
+        });
+      mockQueryRunner.manager.save.mockResolvedValue(ticketWithoutEvent);
+
+      await useCase.execute(
+        ticketId,
+        { status: TicketStatus.USED },
+        'admin-1',
+        UserRole.ADMIN,
+      );
+
+      expect(mockCacheService.del).toHaveBeenCalledWith(
+        'ticket-types:id:type-1',
+      );
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'ticket-types:event:*',
+      );
     });
 
     it('deve lançar NotFoundException se o novo tipo de ingresso não existir', async () => {

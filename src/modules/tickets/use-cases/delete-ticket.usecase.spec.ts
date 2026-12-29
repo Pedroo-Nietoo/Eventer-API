@@ -88,8 +88,34 @@ describe('DeleteTicketUseCase', () => {
         mockQueryRunner.manager,
       );
       expect(mockQueryRunner.commitTransaction).toHaveBeenCalledTimes(1);
-      expect(mockCacheService.del).toHaveBeenCalled();
-      expect(mockCacheService.delByPattern).toHaveBeenCalled();
+      expect(mockCacheService.del).toHaveBeenCalledWith(
+        'ticket-types:id:type-1',
+      );
+      expect(mockCacheService.del).toHaveBeenCalledWith('events:id:e1');
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'ticket-types:event:e1:*',
+      );
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'events:list:*',
+      );
+    });
+
+    it('deve usar fallback ticket-types:event:* quando eventId não estiver disponível', async () => {
+      const ticketWithoutEvent = {
+        ...mockTicket,
+        ticketType: { id: 'type-1', event: undefined },
+      };
+      mockQueryRunner.manager.findOne.mockResolvedValueOnce(ticketWithoutEvent);
+      mockQueryRunner.manager.update.mockResolvedValueOnce({ affected: 1 });
+
+      await useCase.execute(ticketId, userId, UserRole.USER);
+
+      expect(mockCacheService.del).toHaveBeenCalledWith(
+        'ticket-types:id:type-1',
+      );
+      expect(mockCacheService.delByPattern).toHaveBeenCalledWith(
+        'ticket-types:event:*',
+      );
     });
 
     it('deve lançar ConflictException e NÃO devolver estoque em cancelamento concorrente (affected === 0)', async () => {
