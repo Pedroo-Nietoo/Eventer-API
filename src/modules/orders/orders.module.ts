@@ -5,7 +5,7 @@ import { OrdersRepository } from './repository/orders.repository';
 import { OrdersController } from './controller/orders.controller';
 import { TicketTypeModule } from '@ticket-types/ticket-type.module';
 import { CreateOrderUseCase } from './use-cases/create-order.usecase';
-import { StripeService } from '@infra/stripe/stripe.service';
+import { StripeModule } from '@infra/stripe/stripe.module';
 import { CompleteOrderUseCase } from './use-cases/complete-order.usecase';
 import { TicketsModule } from '@tickets/tickets.module';
 import { FindOrderUseCase } from './use-cases/find-order.usecase';
@@ -32,6 +32,7 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
     }),
     TicketTypeModule,
     TicketsModule,
+    StripeModule,
   ],
   controllers: [OrdersController],
   providers: [
@@ -42,7 +43,6 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
     ListOrdersUseCase,
     UpdateOrderUseCase,
     DeleteOrderUseCase,
-    StripeService,
     OrderExpirationService,
     OrderExpirationCron,
     OrdersProcessor,

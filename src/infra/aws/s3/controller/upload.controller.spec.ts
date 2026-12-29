@@ -1,10 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UploadController } from './upload.controller';
-import { StorageService } from '@infra/aws/s3/service/storage.service';
+import {
+  OBJECT_STORAGE,
+  type ObjectStorage,
+} from '@infra/aws/s3/ports/object-storage.port';
 
 describe('UploadController', () => {
   let controller: UploadController;
-  let storageService: StorageService;
+  let storageService: ObjectStorage;
 
   const mockStorageService = { generatePresignedUrl: jest.fn() };
 
@@ -12,12 +15,12 @@ describe('UploadController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UploadController],
       providers: [
-        { provide: StorageService, useValue: mockStorageService },
+        { provide: OBJECT_STORAGE, useValue: mockStorageService },
       ],
     }).compile();
 
     controller = module.get<UploadController>(UploadController);
-    storageService = module.get<StorageService>(StorageService);
+    storageService = module.get<ObjectStorage>(OBJECT_STORAGE);
   });
 
   afterEach(() => {

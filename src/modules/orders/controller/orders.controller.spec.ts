@@ -5,7 +5,10 @@ import { FindOrderUseCase } from '@orders/use-cases/find-order.usecase';
 import { ListOrdersUseCase } from '@orders/use-cases/list-orders.usecase';
 import { UpdateOrderUseCase } from '@orders/use-cases/update-order.usecase';
 import { DeleteOrderUseCase } from '@orders/use-cases/delete-order.usecase';
-import { StripeService } from '@infra/stripe/stripe.service';
+import {
+  PAYMENT_GATEWAY,
+  type PaymentGateway,
+} from '@infra/stripe/ports/payment-gateway.port';
 import { getQueueToken } from '@nestjs/bullmq';
 import { BadRequestException } from '@nestjs/common';
 import { UserRole } from '@common/enums/role.enum';
@@ -17,7 +20,7 @@ describe('OrdersController', () => {
   let listOrdersUseCase: ListOrdersUseCase;
   let updateOrderUseCase: UpdateOrderUseCase;
   let deleteOrderUseCase: DeleteOrderUseCase;
-  let stripeService: StripeService;
+  let stripeService: PaymentGateway;
   let ordersQueue: any;
 
   const mockCreateOrderUseCase = { execute: jest.fn() };
@@ -37,7 +40,7 @@ describe('OrdersController', () => {
         { provide: ListOrdersUseCase, useValue: mockListOrdersUseCase },
         { provide: UpdateOrderUseCase, useValue: mockUpdateOrderUseCase },
         { provide: DeleteOrderUseCase, useValue: mockDeleteOrderUseCase },
-        { provide: StripeService, useValue: mockStripeService },
+        { provide: PAYMENT_GATEWAY, useValue: mockStripeService },
         { provide: getQueueToken('orders-queue'), useValue: mockOrdersQueue },
       ],
     }).compile();
@@ -48,7 +51,7 @@ describe('OrdersController', () => {
     listOrdersUseCase = module.get<ListOrdersUseCase>(ListOrdersUseCase);
     updateOrderUseCase = module.get<UpdateOrderUseCase>(UpdateOrderUseCase);
     deleteOrderUseCase = module.get<DeleteOrderUseCase>(DeleteOrderUseCase);
-    stripeService = module.get<StripeService>(StripeService);
+    stripeService = module.get<PaymentGateway>(PAYMENT_GATEWAY);
     ordersQueue = module.get(getQueueToken('orders-queue'));
   });
 
