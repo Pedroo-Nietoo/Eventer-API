@@ -2,23 +2,100 @@ import {
   Injectable,
   Logger,
   InternalServerErrorException,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as handlebars from 'handlebars';
-import puppeteer from 'puppeteer';
+import puppeteer, { Browser } from 'puppeteer';
 import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
 
+const DEFAULT_MAIL_FROM = 'Eventer <onboarding@resend.dev>';
+
+const DELETION_WARNING_FALLBACK_TEMPLATE = `
+  <h2>Aviso de Exclusão de Conta</h2>
+  <p>Olá, {{userName}},</p>
+  <p>Gostaríamos de lembrar que a exclusão permanente da sua conta ocorrerá em 7 dias, conforme a sua solicitação.</p>
+  <p>Caso tenha mudado de ideia e deseje cancelar este processo, você pode reativar o seu acesso a qualquer momento. Para isso, basta realizar o login normalmente em nosso sistema antes do término deste prazo.</p>
+  <br>
+  <p>Atenciosamente,<br>Equipe Eventer</p>
+`;
+
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleDestroy {
   private readonly resend: Resend;
+  private readonly mailFrom: string;
   private readonly logger = new Logger(MailService.name);
+  private readonly templateCache = new Map<
+    string,
+    handlebars.TemplateDelegate
+  >();
+  private browser: Browser | null = null;
+  private browserLaunchPromise: Promise<Browser> | null = null;
 
   constructor(private readonly configService: ConfigService) {
-    const apiKey = this.configService.get<string>('RESEND_API_KEY');
+    const apiKey = this.configService.getOrThrow<string>('RESEND_API_KEY');
+    this.mailFrom =
+      this.configService.get<string>('MAIL_FROM') || DEFAULT_MAIL_FROM;
     this.resend = new Resend(apiKey);
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.browser) {
+      const browserToClose = this.browser;
+      this.browser = null;
+      await browserToClose.close();
+    }
+  }
+
+  private async getCompiledTemplate(
+    templateName: string,
+  ): Promise<handlebars.TemplateDelegate> {
+    const cached = this.templateCache.get(templateName);
+    if (cached) {
+      return cached;
+    }
+
+    const templatePath = path.join(__dirname, 'templates', templateName);
+    const templateFile = await fs.readFile(templatePath, 'utf8');
+    const compiled = handlebars.compile(templateFile);
+    this.templateCache.set(templateName, compiled);
+    return compiled;
+  }
+
+  private async getBrowser(): Promise<Browser> {
+    if (this.browser && this.browser.connected !== false) {
+      return this.browser;
+    }
+
+    this.browser = null;
+
+    if (!this.browserLaunchPromise) {
+      this.browserLaunchPromise = puppeteer
+        .launch({
+          headless: true,
+          executablePath:
+            this.configService.get<string>('PUPPETEER_EXECUTABLE_PATH') ||
+            undefined,
+          args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--single-process',
+          ],
+        })
+        .then((launchedBrowser) => {
+          this.browser = launchedBrowser;
+          return launchedBrowser;
+        })
+        .finally(() => {
+          this.browserLaunchPromise = null;
+        });
+    }
+
+    return this.browserLaunchPromise;
   }
 
   async sendTicketsEmail(dto: SendTicketsEmailDto): Promise<boolean> {
@@ -34,20 +111,10 @@ export class MailService {
     } = dto;
 
     try {
-      const ticketTemplatePath = path.join(
-        __dirname,
-        'templates',
-        'ticket.hbs',
-      );
-      const pdfTemplatePath = path.join(__dirname, 'templates', 'pdf.hbs');
-
-      const [ticketTemplateFile, pdfTemplateFile] = await Promise.all([
-        fs.readFile(ticketTemplatePath, 'utf8'),
-        fs.readFile(pdfTemplatePath, 'utf8'),
+      const [compiledTicket, compiledPdf] = await Promise.all([
+        this.getCompiledTemplate('ticket.hbs'),
+        this.getCompiledTemplate('pdf.hbs'),
       ]);
-
-      const compiledTicket = handlebars.compile(ticketTemplateFile);
-      const compiledPdf = handlebars.compile(pdfTemplateFile);
 
       const orderDate = new Intl.DateTimeFormat('pt-BR', {
         dateStyle: 'short',
@@ -76,23 +143,12 @@ export class MailService {
       const emailHtml = compiledTicket(templateData);
       const pdfHtml = compiledPdf(templateData);
 
-      const browser = await puppeteer.launch({
-        headless: true,
-        executablePath:
-          this.configService.get<string>('PUPPETEER_EXECUTABLE_PATH') ||
-          undefined,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--single-process',
-        ],
-      });
+      const browser = await this.getBrowser();
+      const page = await browser.newPage();
 
       let pdfBuffer: Buffer;
 
       try {
-        const page = await browser.newPage();
         await page.setContent(pdfHtml, { waitUntil: 'networkidle0' });
 
         const pdfUint8Array = await page.pdf({
@@ -102,7 +158,7 @@ export class MailService {
 
         pdfBuffer = Buffer.from(pdfUint8Array);
       } finally {
-        await browser.close();
+        await page.close();
       }
 
       const attachments = [
@@ -113,7 +169,7 @@ export class MailService {
       ];
 
       const { data, error } = await this.resend.emails.send({
-        from: 'Ingressos API <onboarding@resend.dev>',
+        from: this.mailFrom,
         to: [to],
         subject: `🎟️ Sua compra para ${eventName} está confirmada!`,
         html: emailHtml,
@@ -148,30 +204,22 @@ export class MailService {
     userName: string,
   ): Promise<boolean> {
     try {
-      const templatePath = path.join(
-        __dirname,
-        'templates',
-        'deletion-warning.hbs',
-      );
-      let templateFile: string;
+      let compiledTemplate: handlebars.TemplateDelegate;
 
       try {
-        templateFile = await fs.readFile(templatePath, 'utf8');
+        compiledTemplate = await this.getCompiledTemplate(
+          'deletion-warning.hbs',
+        );
       } catch {
-        templateFile = `
-          <h2>Aviso de Exclusão de Conta</h2>
-          <p>Olá, {{userName}},</p>
-          <p>Gostaríamos de lembrar que a exclusão permanente da sua conta ocorrerá em 7 dias, conforme a sua solicitação.</p>
-          <p>Caso tenha mudado de ideia e deseje cancelar este processo, você pode reativar o seu acesso a qualquer momento. Para isso, basta realizar o login normalmente em nosso sistema antes do término deste prazo.</p>
-          <br>
-          <p>Atenciosamente,<br>Equipe Eventer</p>
-        `;
+        compiledTemplate = handlebars.compile(
+          DELETION_WARNING_FALLBACK_TEMPLATE,
+        );
       }
 
-      const compiledHtml = handlebars.compile(templateFile)({ userName });
+      const compiledHtml = compiledTemplate({ userName });
 
       const { data, error } = await this.resend.emails.send({
-        from: 'Eventer API <onboarding@resend.dev>',
+        from: this.mailFrom,
         to: [to],
         subject: '⚠️ Sua conta será deletada em 7 dias',
         html: compiledHtml,

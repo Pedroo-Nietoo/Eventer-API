@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
-import { TicketTokenMapping } from '@common/interfaces/ticket-tokeng-mapping.interface';
+import { TicketTokenMapping } from '@common/interfaces/ticket-token-mapping.interface';
 
 @Injectable()
 export class DispatchTicketEmailUseCase {
