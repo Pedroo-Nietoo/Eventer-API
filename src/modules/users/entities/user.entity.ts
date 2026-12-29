@@ -19,40 +19,40 @@ import {
 })
 export class User {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Column()
-  username: string;
+  username!: string;
 
   @Column()
-  email: string;
+  email!: string;
 
   @Column({ select: false })
-  password: string;
+  password!: string;
 
   @Column({ nullable: true })
-  profilePicture: string;
+  profilePicture!: string;
 
   @Column({
     type: 'enum',
     enum: UserRole,
     default: UserRole.USER,
   })
-  role: UserRole;
+  role!: UserRole;
 
   @OneToMany(() => Ticket, (ticket) => ticket.user)
-  tickets: Ticket[];
+  tickets!: Ticket[];
 
   @OneToMany(() => Event, (event) => event.organizer)
-  organizedEvents: Event[];
+  organizedEvents!: Event[];
 
   @Index()
   @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn({ name: 'updated_at' })
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @DeleteDateColumn({ name: 'deleted_at' })
-  deletedAt: Date;
+  deletedAt!: Date;
 }

@@ -8,5 +8,5 @@ export class ValidateTicketDto {
   })
   @IsNotEmpty({ message: 'O token do QR Code é obrigatório.' })
   @IsString({ message: 'O token do QR Code deve ser um texto válido.' })
-  qrCode: string;
+  qrCode!: string;
 }

@@ -2,8 +2,8 @@ import { Repository } from 'typeorm';
 import { BaseRepository } from './base.repository';
 
 class DummyEntity {
- id: string;
- name: string;
+ id!: string;
+ name!: string;
 }
 
 class DummyRepository extends BaseRepository<DummyEntity> {

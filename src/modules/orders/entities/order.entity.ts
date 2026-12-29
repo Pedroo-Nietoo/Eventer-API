@@ -18,41 +18,41 @@ import { OrderStatus } from '@common/enums/order-status.enum';
 @Index(['status', 'createdAt'])
 export class Order {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id!: string;
 
   @Index({ unique: true })
   @Column({ unique: true, name: 'stripe_session_id', nullable: true })
-  stripeSessionId: string;
+  stripeSessionId!: string;
 
   @Column({ nullable: true })
-  checkoutUrl: string;
+  checkoutUrl!: string;
 
   @Column({
     type: 'enum',
     enum: OrderStatus,
     default: OrderStatus.PENDING,
   })
-  status: OrderStatus;
+  status!: OrderStatus;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'user_id' })
-  user: User;
+  user!: User;
 
   @Column({ name: 'user_id' })
-  userId: string;
+  userId!: string;
 
   @ManyToOne(() => TicketType)
   @JoinColumn({ name: 'ticket_type_id' })
-  ticketType: TicketType;
+  ticketType!: TicketType;
 
   @Column({ name: 'ticket_type_id' })
-  ticketTypeId: string;
+  ticketTypeId!: string;
 
   @Column({ type: 'int', default: 1 })
-  quantity: number;
+  quantity!: number;
 
   @Column({ type: 'text', array: true, name: 'attendee_names', default: [] })
-  attendeeNames: string[];
+  attendeeNames!: string[];
 
   @Column({
     type: 'decimal',
@@ -61,7 +61,7 @@ export class Order {
     transformer: new ColumnNumericTransformer(),
     name: 'unit_price',
   })
-  unitPrice: number;
+  unitPrice!: number;
 
   @Column({
     type: 'decimal',
@@ -70,18 +70,18 @@ export class Order {
     transformer: new ColumnNumericTransformer(),
     name: 'total_price',
   })
-  totalPrice: number;
+  totalPrice!: number;
 
   @Index()
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamptz',
   })
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn({ name: 'updated_at' })
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @DeleteDateColumn({ name: 'deleted_at' })
-  deletedAt: Date;
+  deletedAt!: Date;
 }
