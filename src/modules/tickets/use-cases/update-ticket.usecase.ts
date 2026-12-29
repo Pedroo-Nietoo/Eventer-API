@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -38,6 +39,7 @@ export class UpdateTicketUseCase {
 
     const ticketTypesToInvalidate = new Set<string>();
     let eventIdToInvalidate: string | undefined;
+    let updatedTicket: Ticket;
 
     try {
       const ticket = await this.getTicketOrThrow(queryRunner.manager, id);
@@ -61,22 +63,22 @@ export class UpdateTicketUseCase {
 
       await queryRunner.manager.save(ticket);
 
-      const updatedTicket = await this.getUpdatedTicketOrThrow(
+      updatedTicket = await this.getUpdatedTicketOrThrow(
         queryRunner.manager,
         id,
       );
 
       await queryRunner.commitTransaction();
-
-      await this.invalidateCaches(ticketTypesToInvalidate, eventIdToInvalidate);
-
-      return TicketMapper.toResponse(updatedTicket);
     } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
       this.handleTransactionError(error, id);
     } finally {
       await queryRunner.release();
     }
+
+    await this.invalidateCaches(ticketTypesToInvalidate, eventIdToInvalidate);
+
+    return TicketMapper.toResponse(updatedTicket);
   }
 
   private async getTicketOrThrow(
@@ -100,12 +102,12 @@ export class UpdateTicketUseCase {
     userId: string,
     role: UserRole,
   ): void {
-    const isOwner = ticket.user?.id === userId;
     const isOrganizer = ticket.ticketType?.event?.organizerId === userId;
 
-    if (role !== UserRole.ADMIN && !isOwner && !isOrganizer) {
+    // Apenas ADMIN ou organizador do evento podem alterar status ou lote do ingresso
+    if (role !== UserRole.ADMIN && !isOrganizer) {
       throw new ForbiddenException(
-        'Você não tem permissão para alterar este ingresso.',
+        'Apenas administradores ou o organizador do evento podem alterar este ingresso.',
       );
     }
   }
@@ -116,6 +118,12 @@ export class UpdateTicketUseCase {
     manager: EntityManager,
   ): Promise<void> {
     if (!dto.status || dto.status === ticket.status) return;
+
+    if (ticket.status === TicketStatus.USED) {
+      throw new ConflictException(
+        'Não é possível alterar o status de um ingresso já utilizado.',
+      );
+    }
 
     if (dto.status === TicketStatus.CANCELLED) {
       await this.ticketTypesRepository.incrementStock(
@@ -142,6 +150,12 @@ export class UpdateTicketUseCase {
     ticketTypesToInvalidate: Set<string>,
   ): Promise<void> {
     if (!dto.ticketTypeId || dto.ticketTypeId === ticket.ticketType.id) return;
+
+    if (ticket.status === TicketStatus.USED) {
+      throw new ConflictException(
+        'Não é possível alterar o lote de um ingresso já utilizado.',
+      );
+    }
 
     if (ticket.status !== TicketStatus.CANCELLED) {
       await this.ticketTypesRepository.incrementStock(
@@ -223,6 +237,7 @@ export class UpdateTicketUseCase {
     if (
       error instanceof NotFoundException ||
       error instanceof BadRequestException ||
+      error instanceof ConflictException ||
       error instanceof ForbiddenException
     ) {
       throw error;

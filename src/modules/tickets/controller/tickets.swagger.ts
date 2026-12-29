@@ -7,6 +7,7 @@ import {
   ApiTags,
   ApiBearerAuth,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiUnauthorizedResponse,
   ApiForbiddenResponse,
@@ -52,14 +53,20 @@ export const SwaggerTicketController = {
     applyDecorators(
       ApiOperation({
         summary: 'Valida um QR Code',
-        description: 'Valida o JWT do QR Code e marca como USED.',
+        description:
+          'Valida o JWT do QR Code e marca atomicamente o ingresso VALID como USED durante o período do evento. Apenas Administradores e o Organizador do evento podem validar ingressos.',
       }),
       ApiOkResponse({
         description: 'Resultado da validação.',
         type: ValidateTicketResponseDto,
       }),
       ApiBadRequestResponse({
-        description: 'QR Code inválido ou já utilizado/cancelado.',
+        description:
+          'QR Code inválido, fora do período do evento, ou ingresso já utilizado/cancelado.',
+      }),
+      ApiConflictResponse({
+        description:
+          'Conflito concorrente: este ingresso já foi utilizado ou cancelado.',
       }),
       ApiNotFoundResponse({ description: 'Ingresso não encontrado.' }),
       ApiUnauthorizedResponse({
@@ -144,11 +151,17 @@ export const SwaggerTicketController = {
     applyDecorators(
       ApiOperation({
         summary: 'Atualiza um ingresso',
-        description: 'Altera status ou troca lote com gestão de estoque.',
+        description:
+          'Altera status ou troca lote com gestão de estoque. Apenas Administradores e o Organizador do evento podem atualizar ingressos (o comprador não pode alterar status ou lote). Ingressos com status USED não podem ser reativados, cancelados ou ter seu lote alterado.',
       }),
       ApiOkResponse({ type: TicketResponseDto }),
       ApiBadRequestResponse({
-        description: 'Estoque insuficiente ou erro na atualização.',
+        description:
+          'Estoque insuficiente, transferência entre eventos diferentes ou erro na atualização.',
+      }),
+      ApiConflictResponse({
+        description:
+          'Não é possível alterar o status ou o lote de um ingresso já utilizado (USED).',
       }),
       ApiNotFoundResponse({
         description: 'Ingresso ou novo lote não encontrado.',
@@ -158,7 +171,7 @@ export const SwaggerTicketController = {
       }),
       ApiForbiddenResponse({
         description:
-          'Acesso negado. Você não é o dono do ingresso, organizador do evento, nem um Administrador.',
+          'Acesso negado. Apenas Administradores ou o Organizador do evento podem alterar este ingresso.',
       }),
       ApiInternalServerErrorResponse({
         description: 'Erro interno do servidor.',
@@ -169,11 +182,16 @@ export const SwaggerTicketController = {
     applyDecorators(
       ApiOperation({
         summary: 'Cancela um ingresso',
-        description: 'Marca como cancelado e devolve vaga ao estoque.',
+        description:
+          'Marca atomicamente um ingresso VALID como CANCELLED e devolve 1 vaga ao estoque. Pode ser realizado pelo dono do ingresso, Organizador do evento ou Administrador. Ingressos USED ou CANCELLED não podem ser cancelados.',
       }),
       ApiNoContentResponse({ description: 'Cancelado com sucesso.' }),
       ApiBadRequestResponse({
         description: 'Ingresso já utilizado ou cancelado.',
+      }),
+      ApiConflictResponse({
+        description:
+          'Conflito concorrente: este ingresso já foi cancelado ou utilizado.',
       }),
       ApiNotFoundResponse({ description: 'Ingresso não encontrado.' }),
       ApiUnauthorizedResponse({
