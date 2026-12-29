@@ -77,6 +77,23 @@ describe('UsersController (e2e)', () => {
 
         expect(response.body.message).toBe('Este e-mail já está em uso.');
       });
+
+      it('Deve ignorar role ADMIN no cadastro público e criar usuário como USER', async () => {
+        const unique = Date.now().toString() + Math.random().toString(36).substring(2, 7);
+        const createUserDto = {
+          username: `Escalation-${unique}`,
+          email: `escalation-${unique}@eventer.com`,
+          password: 'Password123!',
+          role: UserRole.ADMIN,
+        };
+
+        const response = await request(app.getHttpServer())
+          .post('/users')
+          .send(createUserDto)
+          .expect(201);
+
+        expect(response.body.role).toBe(UserRole.USER);
+      });
     });
   });
 
@@ -112,7 +129,6 @@ describe('UsersController (e2e)', () => {
         username: `Admin-${uniqueSuffix}`,
         email: `admin-${uniqueSuffix}@eventer.com`,
         password: 'Password123!',
-        role: UserRole.ADMIN,
       };
 
       const adminRes = await request(app.getHttpServer()).post('/users').send(adminUserDto);
@@ -120,6 +136,11 @@ describe('UsersController (e2e)', () => {
         throw new Error(`Falha ao criar Admin User: ${JSON.stringify(adminRes.body)}`);
       }
       adminUserId = adminRes.body.id;
+
+      await dataSource.query('UPDATE "users" SET role = $1 WHERE id = $2', [
+        UserRole.ADMIN,
+        adminUserId,
+      ]);
 
       const adminLoginRes = await request(app.getHttpServer())
         .post('/auth/login')

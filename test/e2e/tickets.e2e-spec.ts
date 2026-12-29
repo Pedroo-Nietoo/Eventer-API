@@ -52,11 +52,15 @@ describe('TicketsController (e2e)', () => {
       username: 'Comprador E2E',
       email: 'comprador@eventer.com',
       password: 'Password123!',
-      role: UserRole.EVENT_CREATOR,
     };
 
     const createRes = await request(app.getHttpServer()).post('/users').send(userDto);
     userId = createRes.body.id;
+
+    await dataSource.query('UPDATE "users" SET role = $1 WHERE id = $2', [
+      UserRole.EVENT_CREATOR,
+      userId,
+    ]);
 
     const loginRes = await request(app.getHttpServer())
       .post('/auth/login')

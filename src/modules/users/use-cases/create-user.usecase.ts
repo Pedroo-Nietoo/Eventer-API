@@ -28,12 +28,14 @@ export class CreateUserUseCase {
     }
 
     try {
-      const role = dto.role || UserRole.USER;
       const hashedPassword = await bcrypt.hash(dto.password, 10);
 
+      // Cadastro público sempre atribui role USER para evitar escalonamento de privilégio.
       const user = this.usersRepository.create({
-        ...dto,
-        role,
+        username: dto.username,
+        email: dto.email,
+        profilePicture: dto.profilePicture,
+        role: UserRole.USER,
         password: hashedPassword,
       });
 

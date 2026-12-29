@@ -83,7 +83,7 @@ describe('CreateUserUseCase', () => {
    expect(mockUsersRepository.save).not.toHaveBeenCalled();
   });
 
-  it('deve atribuir uma role específica se informada no DTO', async () => {
+  it('deve ignorar qualquer role enviada no DTO e sempre criar com UserRole.USER', async () => {
    const dtoWithRole = { ...createUserDto, role: UserRole.ADMIN };
 
    mockUsersRepository.findByEmailWithDeleted.mockResolvedValue(null);
@@ -93,8 +93,27 @@ describe('CreateUserUseCase', () => {
 
    await useCase.execute(dtoWithRole as any);
 
+   expect(mockUsersRepository.create).toHaveBeenCalledWith({
+    username: createUserDto.username,
+    email: createUserDto.email,
+    profilePicture: undefined,
+    password: mockHashedPassword,
+    role: UserRole.USER,
+   });
+  });
+
+  it('deve ignorar role EVENT_CREATOR enviada no DTO e sempre criar com UserRole.USER', async () => {
+   const dtoWithCreatorRole = { ...createUserDto, role: UserRole.EVENT_CREATOR };
+
+   mockUsersRepository.findByEmailWithDeleted.mockResolvedValue(null);
+   (bcrypt.hash as jest.Mock).mockResolvedValue(mockHashedPassword);
+   mockUsersRepository.create.mockReturnValue({});
+   mockUsersRepository.save.mockResolvedValue({});
+
+   await useCase.execute(dtoWithCreatorRole as any);
+
    expect(mockUsersRepository.create).toHaveBeenCalledWith(expect.objectContaining({
-    role: UserRole.ADMIN
+    role: UserRole.USER,
    }));
   });
 
