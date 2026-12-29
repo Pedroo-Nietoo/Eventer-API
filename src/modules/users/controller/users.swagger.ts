@@ -26,7 +26,7 @@ export const SwaggerUserController = {
       ApiOperation({
         summary: 'Cria um novo usuário (Público)',
         description:
-          'Permite o registro de novos usuários no sistema. Rota pública.',
+          'Permite o registro de novos usuários no sistema. Rota pública: contas criadas por este endpoint recebem sempre o papel USER (qualquer campo role enviado é ignorado).',
       }),
       ApiCreatedResponse({
         description: 'Usuário criado com sucesso.',

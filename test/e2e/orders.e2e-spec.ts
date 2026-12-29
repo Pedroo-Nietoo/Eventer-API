@@ -65,20 +65,23 @@ describe('OrdersController (e2e)', () => {
       username: `Comprador-${uniqueSuffix}`,
       email: `pedido-${uniqueSuffix}@eventer.com`,
       password: 'Password123!',
-      role: UserRole.EVENT_CREATOR,
     };
 
     const adminUserDto = {
       username: `Admin-${uniqueSuffix}`,
       email: `admin-${uniqueSuffix}@eventer.com`,
       password: 'Password123!',
-      role: UserRole.ADMIN,
     };
 
     const createAdminRes = await request(app.getHttpServer()).post('/users').send(adminUserDto);
     if (!createAdminRes.body.id) {
       throw new Error(`Falha ao criar Admin no beforeAll: ${JSON.stringify(createAdminRes.body)}`);
     }
+
+    await dataSource.query('UPDATE "users" SET role = $1 WHERE id = $2', [
+      UserRole.ADMIN,
+      createAdminRes.body.id,
+    ]);
 
     const loginAdminRes = await request(app.getHttpServer())
       .post('/auth/login')
@@ -90,6 +93,11 @@ describe('OrdersController (e2e)', () => {
       throw new Error(`Falha ao criar User no beforeAll: ${JSON.stringify(createRes.body)}`);
     }
     userId = createRes.body.id;
+
+    await dataSource.query('UPDATE "users" SET role = $1 WHERE id = $2', [
+      UserRole.EVENT_CREATOR,
+      userId,
+    ]);
 
     const loginRes = await request(app.getHttpServer())
       .post('/auth/login')

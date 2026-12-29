@@ -8,9 +8,7 @@ import {
   MaxLength,
   IsOptional,
   IsUrl,
-  IsEnum,
 } from 'class-validator';
-import { UserRole } from '@common/enums/role.enum';
 
 export class CreateUserDto {
   @ApiProperty({ example: 'johndoe', description: 'Nome único de usuário' })
@@ -52,8 +50,4 @@ export class CreateUserDto {
   @IsOptional()
   @IsUrl({}, { message: 'A foto de perfil deve ser uma URL válida.' })
   profilePicture?: string;
-
-  @IsOptional()
-  @IsEnum(UserRole, { message: 'O papel (role) fornecido é inválido.' })
-  role?: UserRole;
 }
