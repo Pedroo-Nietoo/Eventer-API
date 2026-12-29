@@ -1,4 +1,5 @@
 @startuml DatabaseERD
+title Diagrama Entidade-Relacionamento (ERD) - Eventer API
 hide circle
 skinparam linetype ortho
 

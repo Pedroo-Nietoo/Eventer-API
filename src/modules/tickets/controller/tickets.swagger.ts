@@ -45,7 +45,7 @@ export const SwaggerTicketController = {
           'Acesso negado. Apenas Administradores e o Organizador do evento podem emitir ingressos avulsos.',
       }),
       ApiInternalServerErrorResponse({
-        description: 'Erro interno no servidor.',
+        description: 'Erro interno do servidor.',
       }),
     ),
 

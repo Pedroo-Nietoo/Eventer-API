@@ -20,44 +20,44 @@
 </p>
 
 
-### Description
+### Descrição
 
-API for the Eventer app, which allows users to create and manage events, as well as find nearby events based on their location. The API is built using NestJS and TypeScript, and it uses Redis for caching and BullMQ for job queues.
+API do aplicativo Eventer, que permite aos usuários criar e gerenciar eventos, além de encontrar eventos próximos com base em sua localização. A API é construída com NestJS e TypeScript, utilizando Redis para cache e BullMQ para filas de processamento assíncrono.
 
-## Resources
+## Recursos
 
-- Domain-driven event platform covering event creation, discovery, and management flows, including geolocation-aware capabilities for nearby events.
-- Complete ticketing and order lifecycle with asynchronous orchestration via BullMQ, enabling resilient background processing under high demand.
-- Automated reservation/order consistency through scheduled Cron jobs, preventing stale allocations and preserving ticket inventory accuracy.
-- Secure authentication model using JWT plus a Phantom Opaque Token strategy backed by Redis, improving both security posture and token/session lookup performance.
-- Scalable media workflow with pre-signed URL uploads, offloading binary transfer from the API and reducing frontend/backend overhead.
-- CDN-backed asset delivery for fast, low-latency image loading and improved end-user experience across regions.
-- Production-grade API operability with Swagger documentation, health checks (database, Redis, memory, disk), and queue observability endpoints.
-- Strong engineering maturity through layered testing (unit, integration, e2e), code quality gates, and migration-based database evolution.
+- Plataforma de eventos orientada ao domínio, cobrindo fluxos de criação, descoberta e gerenciamento, incluindo busca por geolocalização de eventos próximos.
+- Ciclo de vida completo de ingressos e pedidos com orquestração assíncrona via BullMQ, garantindo processamento em segundo plano resiliente sob alta demanda.
+- Consistência automatizada de reservas e pedidos por meio de Cron Jobs agendados, evitando alocações obsoletas e preservando a acurácia do estoque de ingressos.
+- Modelo de autenticação seguro com JWT aliado à estratégia de **Phantom Opaque Token** armazenado no Redis, elevando a segurança e a performance na validação de sessões.
+- Fluxo escalável de mídia com upload via Presigned URLs, retirando a transferência de binários da API e reduzindo o overhead entre front-end e back-end.
+- Entrega de imagens via CDN (CloudFront) para carregamento rápido e de baixa latência.
+- Operabilidade de produção com documentação Swagger, health checks (banco de dados, Redis, memória e disco) e painel de observabilidade de filas.
+- Maturidade de engenharia com testes em camadas (unitários, integração e e2e), gates de qualidade de código e evolução do banco via migrations.
 
-## Architecture
+## Arquitetura
 
-### System Overview
+### Visão Geral do Sistema
 
 ```mermaid
 flowchart LR
-  Client["Web / Mobile Client"] -->|HTTPS REST| API["Eventer API (NestJS)"]
-  Client -->|Images| CDN["AWS CloudFront (CDN)"]
+  Client["Cliente Web / Mobile"] -->|HTTPS REST| API["Eventer API (NestJS)"]
+  Client -->|Imagens| CDN["AWS CloudFront (CDN)"]
 
   API -->|TypeORM| DB[("PostgreSQL + PostGIS")]
   API -->|Cache & BullMQ| Redis[("Redis")]
-  API -->|PDF Rendering| Puppeteer["Puppeteer / Chromium"]
-  API -->|Presigned Uploads| S3["AWS S3"]
-  API -->|Checkout Sessions| Stripe["Stripe API"]
+  API -->|Renderização PDF| Puppeteer["Puppeteer / Chromium"]
+  API -->|Upload Presigned| S3["AWS S3"]
+  API -->|Sessões de Checkout| Stripe["Stripe API"]
   Stripe -->|Webhooks| API
-  API -->|Ticket Emails| Resend["Resend API"]
+  API -->|E-mails de Ingressos| Resend["Resend API"]
 ```
 
-### Checkout & Ticket Emission Flow
+### Fluxo de Checkout e Emissão de Ingressos
 
 ```mermaid
 sequenceDiagram
-  actor User
+  actor User as Usuário
   participant Frontend
   participant API as OrdersController
   participant CreateOrder as CreateOrderUseCase
@@ -66,139 +66,139 @@ sequenceDiagram
   participant Queue as BullMQ (Redis)
   participant Mail as MailService (Puppeteer + Resend)
 
-  User->>Frontend: Click "Buy"
+  User->>Frontend: Clica em "Comprar"
   Frontend->>API: POST /orders
   API->>CreateOrder: execute()
-  CreateOrder->>DB: Reserve stock (transaction)
+  CreateOrder->>DB: Reserva estoque (transação)
   CreateOrder->>Stripe: createCheckoutSession()
-  CreateOrder-->>Frontend: Checkout URL
-  Frontend->>Stripe: Redirect to payment
+  CreateOrder-->>Frontend: URL de Checkout
+  Frontend->>Stripe: Redireciona para pagamento
 
   Stripe->>API: POST webhook (completed | expired)
   alt checkout.session.completed
     API->>Queue: add("complete-order-job", jobId)
-    Queue->>DB: Mark order PAID & create tickets
+    Queue->>DB: Marca pedido PAID e cria ingressos
     Queue->>Mail: add("send-tickets-email")
-    Mail->>Mail: Render PDF & send email
+    Mail->>Mail: Renderiza PDF e envia e-mail
   else checkout.session.expired
     API->>Queue: add("expire-order-job", jobId)
-    Queue->>DB: Mark order EXPIRED & restore stock
+    Queue->>DB: Marca pedido EXPIRED e devolve estoque
   end
   API-->>Stripe: HTTP 201 Created
 ```
 
-Additional detailed PlantUML diagrams are available in [`docs/diagrams/`](docs/diagrams/):
+Diagramas detalhados em PlantUML estão disponíveis em [`docs/diagrams/`](docs/diagrams/README.md):
 
-- [Checkout & Emission Sequence](docs/diagrams/checkout-and-emission-sequence.puml)
-- [Cleanup Process Architecture](docs/diagrams/cleanup-process-architecture.puml)
-- [Database ERD](docs/diagrams/database-erd.puml)
-- [Domain Class Diagram](docs/diagrams/domain-class-diagram.puml)
-- [Infrastructure & Deployment](docs/diagrams/infrastructure-deployment.puml)
-- [Order Expiration Sequence](docs/diagrams/order-expiration-sequence.puml)
-- [Order Lifecycle Status](docs/diagrams/order-lifecycle-status.puml)
+- [Sequência de Checkout e Emissão](docs/diagrams/checkout-and-emission-sequence.puml)
+- [Arquitetura do Processo de Limpeza](docs/diagrams/cleanup-process-architecture.puml)
+- [Diagrama Entidade-Relacionamento (ERD)](docs/diagrams/database-erd.puml)
+- [Diagrama de Classes do Domínio](docs/diagrams/domain-class-diagram.puml)
+- [Infraestrutura e Implantação](docs/diagrams/infrastructure-deployment.puml)
+- [Sequência de Expiração de Pedidos](docs/diagrams/order-expiration-sequence.puml)
+- [Ciclo de Vida do Pedido](docs/diagrams/order-lifecycle-status.puml)
 
-## Prerequisites
+## Pré-requisitos
 
-Before you begin, ensure you have the following tools installed on your local machine:
+Antes de começar, garanta que você tenha as seguintes ferramentas instaladas na sua máquina:
 
-- **[Node.js](https://nodejs.org/en/download/)** (v22 or higher) - JavaScript runtime environment required for NestJS 11 and Jest 30.
-- **[npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)** - Default package manager to install the project dependencies.
-- **[Docker](https://www.docker.com/products/docker-desktop/)** - To run the containerized infrastructure (PostgreSQL and Redis).
-- **[Docker Compose](https://docs.docker.com/compose/install/)** - To orchestrate the multi-container local setup.
-- **[Stripe CLI](https://docs.stripe.com/stripe-cli)** *(Optional)* - Highly recommended for forwarding and testing payment webhooks locally.
+- **[Node.js](https://nodejs.org/en/download/)** (v22 ou superior) - Ambiente de execução JavaScript necessário para NestJS 11 e Jest 30.
+- **[npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)** - Gerenciador de pacotes padrão para instalar as dependências do projeto.
+- **[Docker](https://www.docker.com/products/docker-desktop/)** - Para executar a infraestrutura conteinerizada (PostgreSQL e Redis).
+- **[Docker Compose](https://docs.docker.com/compose/install/)** - Para orquestrar o ambiente local com múltiplos contêineres.
+- **[Stripe CLI](https://docs.stripe.com/stripe-cli)** *(Opcional)* - Altamente recomendado para encaminhar e testar webhooks de pagamento localmente.
 
-## Project setup
+## Configuração do projeto
 
 ```bash
-# Install dependencies
+# Instalar dependências
 $ npm install
 
-# Copy the environment variables files
+# Copiar os arquivos de variáveis de ambiente
 $ cp .env.example .env
 $ cp .env.test.example .env.test
 
-# Start the containers
+# Subir os contêineres
 $ docker compose up -d
 
-# Run database migrations
+# Executar as migrations do banco de dados
 $ npm run migration:run
 
-# (Optional) Seed sample data
+# (Opcional) Popular o banco com dados de exemplo
 $ npm run seed
 ```
 
-## Compile and run the project
+## Compilar e executar o projeto
 
 ```bash
-# Development
+# Desenvolvimento
 $ npm run start
 
-# Watch mode
+# Modo watch
 $ npm run start:dev
 
-# Production build & run
+# Build e execução em produção
 $ npm run build
 $ npm run start:prod
 ```
 
-## Useful scripts
+## Scripts úteis
 
 ```bash
-# Lint & auto-fix
+# Lint e correção automática
 $ npm run lint
 
-# Format code with Prettier
+# Formatar código com Prettier
 $ npm run format
 
-# Seed database
+# Popular o banco de dados
 $ npm run seed
 
-# Run database migrations
+# Executar migrations do banco de dados
 $ npm run migration:run
 $ npm run migration:revert
 ```
 
-## Run tests
+## Executar testes
 
 ```bash
-# Unit tests
+# Testes unitários
 $ npm run test
 
-# Integration tests
+# Testes de integração
 $ npm run test:int
 
-# E2E tests
+# Testes E2E
 $ npm run test:e2e
 
-# Test coverage
+# Cobertura de testes
 $ npm run test:cov
 ```
 
-CI checks (lint, build, unit, and integration tests) are defined in `.github/workflows/ci.yml`.
+As verificações de CI (lint, build, testes unitários e de integração) estão definidas em `.github/workflows/ci.yml`.
 
-### Documentation
-The project has two different documentations:
-- The **Swagger** docs can be found on the `/api/docs` endpoint when the application is running.
-- The **project diagrams** can be found in the `docs/diagrams` folder.
+### Documentação
+O projeto conta com duas frentes de documentação:
+- A documentação **Swagger** fica disponível no endpoint `/api/docs` quando a aplicação está em execução.
+- Os **diagramas do projeto** ficam na pasta `docs/diagrams`.
 
-### Demo
-You can access the demo of the API on [this link](https://eventer-api-dev.onrender.com/api/docs).
+### Demonstração
+Você pode acessar a demonstração da API em [este link](https://eventer-api-dev.onrender.com/api/docs).
 
 > [!NOTE]  
-> The demo is running on a free-tier hosting service, so it may take a few seconds to wake up the server if it has been idle for a while.
-> Also, the demo database is reset every 24 hours, so any data created will be lost after that.
+> A demonstração está hospedada em um serviço gratuito, então pode levar alguns segundos para acordar o servidor caso ele esteja ocioso.
+> Além disso, o banco de dados de demonstração é reiniciado a cada 24 horas, portanto quaisquer dados criados serão perdidos após esse período.
 
 > [!WARNING]
-> **Security notes:** Never set `DB_SYNC=true` in production (use migrations instead). The Bull Board queue panel (`/queues`) is open only in `development`/`test` when `BULL_BOARD_USER` and `BULL_BOARD_PASS` are unset; in other environments it returns `404` unless both Basic Auth credentials are configured. `JWT_SECRET` is required at startup.
+> **Notas de segurança:** Nunca defina `DB_SYNC=true` em produção (utilize migrations). O painel de filas Bull Board (`/queues`) fica aberto apenas em `development`/`test` quando `BULL_BOARD_USER` e `BULL_BOARD_PASS` não estão definidos; nos demais ambientes, retorna `404` a menos que ambas as credenciais de Basic Auth estejam configuradas. `JWT_SECRET` é obrigatório na inicialização.
 
 > [!WARNING]
-> The Resend API used for sending emails in the demo has a limit of 100 emails per month, so email functionality may be unavailable once the limit is reached. Also, the Resend API is configured to use a personal test email address, so emails will not be delivered to real inboxes.
+> A API do Resend utilizada para o envio de e-mails na demonstração possui limite de 100 e-mails por mês, portanto a funcionalidade pode ficar indisponível após o limite ser atingido. Além disso, ela está configurada com um endereço de teste pessoal, de modo que os e-mails não serão entregues em caixas de entrada reais.
 
-## License
+## Licença
 
-Eventer-API is [MIT licensed](https://github.com/Pedroo-Nietoo/Eventer-API/blob/main/LICENSE).
+Eventer-API está sob a licença [MIT](https://github.com/Pedroo-Nietoo/Eventer-API/blob/main/LICENSE).
 
 
 <p align="center">
-  Developed by <a href="https://github.com/Pedroo-Nietoo">Pedro Nieto</a>.
+  Desenvolvido por <a href="https://github.com/Pedroo-Nietoo">Pedro Nieto</a>.
 </p>
