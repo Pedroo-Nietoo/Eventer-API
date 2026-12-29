@@ -1,8 +1,11 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { TicketsRepository } from '@tickets/repository/ticket.repository';
-import { MailService } from '@services/mail/mail.service';
+import {
+  MAIL_PROVIDER,
+  type MailProvider,
+} from '@services/mail/ports/mail-provider.port';
 import { GenerateQrCodeImageService } from '@services/generate-qrcode-image.service';
 import { SendTicketEmailJob } from '@common/interfaces/send-ticket-email-job.interface';
 import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
@@ -14,7 +17,8 @@ export class TicketEmailProcessor extends WorkerHost {
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly generateQrCodeImageService: GenerateQrCodeImageService,
-    private readonly mailService: MailService,
+    @Inject(MAIL_PROVIDER)
+    private readonly mailProvider: MailProvider,
   ) {
     super();
   }
@@ -93,7 +97,7 @@ export class TicketEmailProcessor extends WorkerHost {
         tickets: ticketsData,
       };
 
-      await this.mailService.sendTicketsEmail(sendTicketsEmailDto);
+      await this.mailProvider.sendTicketsEmail(sendTicketsEmailDto);
     } catch (error: unknown) {
       const message =
         error instanceof Error

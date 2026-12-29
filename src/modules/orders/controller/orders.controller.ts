@@ -15,12 +15,16 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Inject,
 } from '@nestjs/common';
 import { CurrentUser } from '@common/decorators/current-user.decorator';
 import { Public } from '@common/decorators/public.decorator';
 import { Roles } from '@common/decorators/roles.decorator';
 import { PaginationDto } from '@common/dtos/pagination.dto';
-import { StripeService } from '@infra/stripe/stripe.service';
+import {
+  PAYMENT_GATEWAY,
+  type PaymentGateway,
+} from '@infra/stripe/ports/payment-gateway.port';
 import { SwaggerOrderController as Doc } from './orders.swagger';
 import { UserRole } from '@common/enums/role.enum';
 import { RolesGuard } from '@common/guards/roles.guard';
@@ -43,7 +47,8 @@ export class OrdersController {
   private readonly logger = new Logger(OrdersController.name);
 
   constructor(
-    private readonly stripeService: StripeService,
+    @Inject(PAYMENT_GATEWAY)
+    private readonly paymentGateway: PaymentGateway,
     private readonly createOrderUseCase: CreateOrderUseCase,
     private readonly findOrderUseCase: FindOrderUseCase,
     private readonly listOrdersUseCase: ListOrdersUseCase,
@@ -75,7 +80,7 @@ export class OrdersController {
     let event: Stripe.Event;
 
     try {
-      event = this.stripeService.constructEvent(req.rawBody, signature);
+      event = this.paymentGateway.constructEvent(req.rawBody, signature);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown Error';
       this.logger.error(`Webhook signature verification failed: ${message}`);

@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Inject,
   Logger,
   InternalServerErrorException,
   NotFoundException,
@@ -8,7 +9,10 @@ import {
 import { DataSource } from 'typeorm';
 import { OrdersRepository } from '@orders/repository/orders.repository';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
-import { StripeService } from '@infra/stripe/stripe.service';
+import {
+  PAYMENT_GATEWAY,
+  type PaymentGateway,
+} from '@infra/stripe/ports/payment-gateway.port';
 import { OrderStatus } from '@common/enums/order-status.enum';
 import { CreateOrderDto } from '@orders/dto/create-order.dto';
 
@@ -19,7 +23,8 @@ export class CreateOrderUseCase {
   constructor(
     private readonly ordersRepository: OrdersRepository,
     private readonly ticketTypesRepository: TicketTypesRepository,
-    private readonly stripeService: StripeService,
+    @Inject(PAYMENT_GATEWAY)
+    private readonly paymentGateway: PaymentGateway,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -69,7 +74,7 @@ export class CreateOrderUseCase {
     let createdSessionId: string | undefined;
 
     try {
-      const session = await this.stripeService.createCheckoutSession({
+      const session = await this.paymentGateway.createCheckoutSession({
         orderId: savedOrder.id,
         ticketName: ticketType.name,
         ticketDescription: ticketType.description,
@@ -97,7 +102,7 @@ export class CreateOrderUseCase {
 
       if (createdSessionId) {
         try {
-          await this.stripeService.expireCheckoutSession(createdSessionId);
+          await this.paymentGateway.expireCheckoutSession(createdSessionId);
           this.logger.log(
             `Sessão Stripe ${createdSessionId} expirada após falha ao salvar dados do pedido ${savedOrder.id}.`,
           );

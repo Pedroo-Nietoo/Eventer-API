@@ -9,11 +9,15 @@ import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { v4 as uuidv4 } from 'uuid';
 import * as path from 'node:path';
 import { AllowedFolders } from '@common/dtos/generate-upload-url.dto';
+import {
+  ObjectStorage,
+  PresignedUploadResult,
+} from '../ports/object-storage.port';
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 @Injectable()
-export class StorageService {
+export class StorageService implements ObjectStorage {
   private readonly logger = new Logger(StorageService.name);
   private readonly s3Client: S3Client;
   private readonly bucketName: string;
@@ -41,7 +45,7 @@ export class StorageService {
     fileName: string,
     contentType: string,
     folder: AllowedFolders,
-  ) {
+  ): Promise<PresignedUploadResult> {
     try {
       const extension = path.extname(fileName).toLowerCase();
       const uniqueFileName = `${folder}/${uuidv4()}${extension}`;

@@ -2,7 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CreateOrderUseCase } from './create-order.usecase';
 import { OrdersRepository } from '@orders/repository/orders.repository';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
-import { StripeService } from '@infra/stripe/stripe.service';
+import {
+  PAYMENT_GATEWAY,
+  type PaymentGateway,
+} from '@infra/stripe/ports/payment-gateway.port';
 import { DataSource, EntityManager } from 'typeorm';
 import { OrderStatus } from '@common/enums/order-status.enum';
 import { Logger, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
@@ -11,7 +14,7 @@ describe('CreateOrderUseCase', () => {
  let useCase: CreateOrderUseCase;
  let ordersRepository: OrdersRepository;
  let ticketTypesRepository: TicketTypesRepository;
- let stripeService: StripeService;
+ let stripeService: PaymentGateway;
  let dataSource: DataSource;
 
  const mockManager = {} as EntityManager;
@@ -44,7 +47,7 @@ describe('CreateOrderUseCase', () => {
     CreateOrderUseCase,
     { provide: OrdersRepository, useValue: mockOrdersRepository },
     { provide: TicketTypesRepository, useValue: mockTicketTypesRepository },
-    { provide: StripeService, useValue: mockStripeService },
+    { provide: PAYMENT_GATEWAY, useValue: mockStripeService },
     { provide: DataSource, useValue: mockDataSource },
    ],
   }).compile();
@@ -52,7 +55,7 @@ describe('CreateOrderUseCase', () => {
   useCase = module.get<CreateOrderUseCase>(CreateOrderUseCase);
   ordersRepository = module.get<OrdersRepository>(OrdersRepository);
   ticketTypesRepository = module.get<TicketTypesRepository>(TicketTypesRepository);
-  stripeService = module.get<StripeService>(StripeService);
+  stripeService = module.get<PaymentGateway>(PAYMENT_GATEWAY);
   dataSource = module.get<DataSource>(DataSource);
 
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => { });

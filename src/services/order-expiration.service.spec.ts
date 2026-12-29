@@ -3,14 +3,17 @@ import { Logger } from '@nestjs/common';
 import { DataSource, LessThan } from 'typeorm';
 import { OrderExpirationService } from './order-expiration.service';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
-import { StripeService } from '@infra/stripe/stripe.service';
+import {
+  PAYMENT_GATEWAY,
+  type PaymentGateway,
+} from '@infra/stripe/ports/payment-gateway.port';
 import { OrderStatus } from '@common/enums/order-status.enum';
 
 describe('OrderExpirationService', () => {
  let service: OrderExpirationService;
  let dataSource: DataSource;
  let ticketTypesRepository: TicketTypesRepository;
- let stripeService: StripeService;
+ let stripeService: PaymentGateway;
  let loggerErrorSpy: jest.SpyInstance;
  let loggerLogSpy: jest.SpyInstance;
  let loggerWarnSpy: jest.SpyInstance;
@@ -42,14 +45,14 @@ describe('OrderExpirationService', () => {
     OrderExpirationService,
     { provide: DataSource, useValue: mockDataSource },
     { provide: TicketTypesRepository, useValue: mockTicketTypesRepository },
-    { provide: StripeService, useValue: mockStripeService },
+    { provide: PAYMENT_GATEWAY, useValue: mockStripeService },
    ],
   }).compile();
 
   service = module.get<OrderExpirationService>(OrderExpirationService);
   dataSource = module.get<DataSource>(DataSource);
   ticketTypesRepository = module.get<TicketTypesRepository>(TicketTypesRepository);
-  stripeService = module.get<StripeService>(StripeService);
+  stripeService = module.get<PaymentGateway>(PAYMENT_GATEWAY);
 
   loggerLogSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => { });
   loggerWarnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => { });

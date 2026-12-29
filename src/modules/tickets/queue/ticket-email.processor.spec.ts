@@ -1,7 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TicketEmailProcessor } from './ticket-email.processor';
 import { TicketsRepository } from '@tickets/repository/ticket.repository';
-import { MailService } from '@services/mail/mail.service';
+import {
+  MAIL_PROVIDER,
+  type MailProvider,
+} from '@services/mail/ports/mail-provider.port';
 import { GenerateQrCodeImageService } from '@services/generate-qrcode-image.service';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
@@ -10,7 +13,7 @@ describe('TicketEmailProcessor', () => {
  let processor: TicketEmailProcessor;
  let ticketsRepository: TicketsRepository;
  let generateQrCodeImageService: GenerateQrCodeImageService;
- let mailService: MailService;
+ let mailService: MailProvider;
 
  const mockTicketsRepository = {
   findByIdWithRelations: jest.fn(),
@@ -67,7 +70,7 @@ describe('TicketEmailProcessor', () => {
      useValue: mockGenerateQrCodeImageService,
     },
     {
-     provide: MailService,
+     provide: MAIL_PROVIDER,
      useValue: mockMailService,
     },
    ],
@@ -78,7 +81,7 @@ describe('TicketEmailProcessor', () => {
   generateQrCodeImageService = module.get<GenerateQrCodeImageService>(
    GenerateQrCodeImageService,
   );
-  mailService = module.get<MailService>(MailService);
+  mailService = module.get<MailProvider>(MAIL_PROVIDER);
 
   jest.spyOn(Logger.prototype, 'log').mockImplementation(() => { });
   jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => { });

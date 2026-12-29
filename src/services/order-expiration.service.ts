@@ -1,9 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OrderStatus } from '@common/enums/order-status.enum';
 import { Order } from '@orders/entities/order.entity';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { DataSource, LessThan } from 'typeorm';
-import { StripeService } from '@infra/stripe/stripe.service';
+import {
+  PAYMENT_GATEWAY,
+  type PaymentGateway,
+} from '@infra/stripe/ports/payment-gateway.port';
 
 @Injectable()
 export class OrderExpirationService {
@@ -12,7 +15,8 @@ export class OrderExpirationService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly ticketTypesRepository: TicketTypesRepository,
-    private readonly stripeService: StripeService,
+    @Inject(PAYMENT_GATEWAY)
+    private readonly paymentGateway: PaymentGateway,
   ) {}
 
   async execute(): Promise<void> {
@@ -28,7 +32,7 @@ export class OrderExpirationService {
       try {
         if (order.stripeSessionId) {
           try {
-            await this.stripeService.expireCheckoutSession(
+            await this.paymentGateway.expireCheckoutSession(
               order.stripeSessionId,
             );
             this.logger.log(

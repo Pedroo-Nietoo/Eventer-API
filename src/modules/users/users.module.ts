@@ -11,10 +11,14 @@ import { ListUsersUseCase } from './use-cases/list-users.usecase';
 import { FindUserByEmailUseCase } from './use-cases/find-user-by-email.usecase';
 import { AuthModule } from '@auth/auth.module';
 import { UserCleanupCron } from './cron/user-cleanup.cron';
-import { MailService } from '@services/mail/mail.service';
+import { MailModule } from '@services/mail/mail.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), forwardRef(() => AuthModule)],
+  imports: [
+    TypeOrmModule.forFeature([User]),
+    forwardRef(() => AuthModule),
+    MailModule,
+  ],
   controllers: [UsersController],
   providers: [
     UsersRepository,
@@ -25,7 +29,6 @@ import { MailService } from '@services/mail/mail.service';
     UpdateUserUseCase,
     DeleteUserUseCase,
     UserCleanupCron,
-    MailService,
   ],
   exports: [UsersRepository, FindUserByEmailUseCase],
 })

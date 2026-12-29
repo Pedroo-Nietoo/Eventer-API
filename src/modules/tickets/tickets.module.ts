@@ -14,7 +14,7 @@ import { DispatchTicketEmailUseCase } from './use-cases/dispatch-ticket-email.us
 import { EventsModule } from '@events/events.module';
 import { GenerateTicketTokenService } from '@services/generate-ticket-token.service';
 import { GenerateQrCodeImageService } from '@services/generate-qrcode-image.service';
-import { MailService } from '@services/mail/mail.service';
+import { MailModule } from '@services/mail/mail.module';
 import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
@@ -27,6 +27,7 @@ import { TicketTypeModule } from '@ticket-types/ticket-type.module';
     ConfigModule,
     EventsModule,
     TicketTypeModule,
+    MailModule,
     BullModule.registerQueue({
       name: 'mail-queue',
     }),
@@ -40,7 +41,6 @@ import { TicketTypeModule } from '@ticket-types/ticket-type.module';
     TicketsRepository,
     GenerateTicketTokenService,
     GenerateQrCodeImageService,
-    MailService,
     CreateTicketUseCase,
     DispatchTicketEmailUseCase,
     ValidateTicketUseCase,

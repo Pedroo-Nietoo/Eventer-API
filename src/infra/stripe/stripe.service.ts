@@ -6,21 +6,15 @@ import {
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 
-export interface CheckoutSessionOptions {
-  orderId: string;
-  ticketName: string;
-  ticketDescription?: string;
-  unitPrice: number;
-  quantity: number;
-  eventTitle: string;
-  coverImageUrl?: string;
-  eventDate?: string;
-  eventLocation?: string;
-  customerEmail?: string;
-}
+import {
+  CheckoutSessionOptions,
+  PaymentGateway,
+} from './ports/payment-gateway.port';
+
+export type { CheckoutSessionOptions };
 
 @Injectable()
-export class StripeService {
+export class StripeService implements PaymentGateway {
   private readonly logger = new Logger(StripeService.name);
   private readonly stripe: Stripe;
 
@@ -33,7 +27,9 @@ export class StripeService {
     );
   }
 
-  async createCheckoutSession(options: CheckoutSessionOptions) {
+  async createCheckoutSession(
+    options: CheckoutSessionOptions,
+  ): Promise<Stripe.Checkout.Session> {
     try {
       const productData: Stripe.Checkout.SessionCreateParams.LineItem.PriceData.ProductData =
         {

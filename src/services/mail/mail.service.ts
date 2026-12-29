@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import * as handlebars from 'handlebars';
 import puppeteer, { Browser } from 'puppeteer';
 import { SendTicketsEmailDto } from '@common/dtos/send-tickets-email.dto';
+import { MailProvider } from './ports/mail-provider.port';
 
 const DEFAULT_MAIL_FROM = 'Eventer <onboarding@resend.dev>';
 
@@ -24,7 +25,7 @@ const DELETION_WARNING_FALLBACK_TEMPLATE = `
 `;
 
 @Injectable()
-export class MailService implements OnModuleDestroy {
+export class MailService implements MailProvider, OnModuleDestroy {
   private readonly resend: Resend;
   private readonly mailFrom: string;
   private readonly logger = new Logger(MailService.name);
