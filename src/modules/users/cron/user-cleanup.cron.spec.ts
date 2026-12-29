@@ -45,6 +45,7 @@ describe('UserCleanupCron', () => {
 
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -70,12 +71,12 @@ describe('UserCleanupCron', () => {
       await cronService.handleUserWarningAndDeletion();
 
       const expectedStartWarningDate = new Date(SYSTEM_DATE);
-      expectedStartWarningDate.setHours(0, 0, 0, 0);
-      expectedStartWarningDate.setDate(expectedStartWarningDate.getDate() - 24);
+      expectedStartWarningDate.setUTCHours(0, 0, 0, 0);
+      expectedStartWarningDate.setUTCDate(expectedStartWarningDate.getUTCDate() - 24);
 
       const expectedEndWarningDate = new Date(SYSTEM_DATE);
-      expectedEndWarningDate.setHours(0, 0, 0, 0);
-      expectedEndWarningDate.setDate(expectedEndWarningDate.getDate() - 23);
+      expectedEndWarningDate.setUTCHours(0, 0, 0, 0);
+      expectedEndWarningDate.setUTCDate(expectedEndWarningDate.getUTCDate() - 23);
 
       expect(usersRepository.findPendingDeletionWarning).toHaveBeenCalledWith(
         expectedStartWarningDate,
@@ -88,13 +89,59 @@ describe('UserCleanupCron', () => {
       expect(mailService.sendDeletionWarningEmail).toHaveBeenCalledTimes(1);
 
       const expectedDeletionDate = new Date(SYSTEM_DATE);
-      expectedDeletionDate.setDate(expectedDeletionDate.getDate() - 30);
+      expectedDeletionDate.setUTCDate(expectedDeletionDate.getUTCDate() - 30);
 
       expect(usersRepository.findExpiredForHardDelete).toHaveBeenCalledWith(
         expectedDeletionDate,
       );
       expect(usersRepository.hardDelete).toHaveBeenCalledWith('2');
       expect(usersRepository.hardDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('deve continuar processando o lote se o envio de aviso falhar para um utilizador', async () => {
+      const mockUsersToWarn = [
+        { id: '1', email: 'fail@test.com', username: 'fail' },
+        { id: '2', email: 'ok@test.com', username: 'ok' },
+      ];
+      usersRepository.findPendingDeletionWarning.mockResolvedValue(mockUsersToWarn as any);
+      usersRepository.findExpiredForHardDelete.mockResolvedValue([]);
+      mailService.sendDeletionWarningEmail
+        .mockRejectedValueOnce(new Error('SMTP down'))
+        .mockResolvedValueOnce(undefined);
+
+      await cronService.handleUserWarningAndDeletion();
+
+      expect(mailService.sendDeletionWarningEmail).toHaveBeenCalledTimes(2);
+      expect(mailService.sendDeletionWarningEmail).toHaveBeenNthCalledWith(
+        2,
+        'ok@test.com',
+        'ok',
+      );
+      expect(Logger.prototype.error).toHaveBeenCalledWith(
+        'Falha ao enviar aviso de eliminação para o utilizador 1 (fail@test.com):',
+        expect.any(Error),
+      );
+    });
+
+    it('deve continuar processando o lote se o hardDelete falhar para um utilizador', async () => {
+      const mockUsersToDelete = [
+        { id: '1', email: 'fail@test.com', username: 'fail' },
+        { id: '2', email: 'ok@test.com', username: 'ok' },
+      ];
+      usersRepository.findPendingDeletionWarning.mockResolvedValue([]);
+      usersRepository.findExpiredForHardDelete.mockResolvedValue(mockUsersToDelete as any);
+      usersRepository.hardDelete
+        .mockRejectedValueOnce(new Error('FK constraint'))
+        .mockResolvedValueOnce(undefined);
+
+      await cronService.handleUserWarningAndDeletion();
+
+      expect(usersRepository.hardDelete).toHaveBeenCalledTimes(2);
+      expect(usersRepository.hardDelete).toHaveBeenNthCalledWith(2, '2');
+      expect(Logger.prototype.error).toHaveBeenCalledWith(
+        'Falha ao eliminar permanentemente o utilizador 1 (fail@test.com):',
+        expect.any(Error),
+      );
     });
 
     it('não deve enviar e-mails ou eliminar se não houver utilizadores', async () => {

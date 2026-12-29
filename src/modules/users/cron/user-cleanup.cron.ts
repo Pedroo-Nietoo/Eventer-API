@@ -21,13 +21,13 @@ export class UserCleanupCron {
 
   private async warnUsersPendingDeletion() {
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setUTCHours(0, 0, 0, 0);
 
     const warningDateStart = new Date(today);
-    warningDateStart.setDate(today.getDate() - 24);
+    warningDateStart.setUTCDate(today.getUTCDate() - 24);
 
     const warningDateEnd = new Date(today);
-    warningDateEnd.setDate(today.getDate() - 23);
+    warningDateEnd.setUTCDate(today.getUTCDate() - 23);
 
     this.logger.debug(
       `Verificando utilizadores a avisar entre ${warningDateStart.toISOString()} e ${warningDateEnd.toISOString()}`,
@@ -38,16 +38,26 @@ export class UserCleanupCron {
       warningDateEnd,
     );
 
+    let warnedCount = 0;
+
     for (const user of usersToWarn) {
-      await this.mailService.sendDeletionWarningEmail(
-        user.email,
-        user.username,
-      );
+      try {
+        await this.mailService.sendDeletionWarningEmail(
+          user.email,
+          user.username,
+        );
+        warnedCount++;
+      } catch (error) {
+        this.logger.error(
+          `Falha ao enviar aviso de eliminação para o utilizador ${user.id} (${user.email}):`,
+          error,
+        );
+      }
     }
 
-    if (usersToWarn.length > 0) {
+    if (warnedCount > 0) {
       this.logger.log(
-        `Avisos de eliminação enviados a ${usersToWarn.length} utilizador(es).`,
+        `Avisos de eliminação enviados a ${warnedCount} utilizador(es).`,
       );
     }
   }
@@ -55,7 +65,7 @@ export class UserCleanupCron {
   private async permanentlyDeleteUsers() {
     const deletionDate = new Date();
 
-    deletionDate.setDate(deletionDate.getDate() - 30);
+    deletionDate.setUTCDate(deletionDate.getUTCDate() - 30);
 
     this.logger.debug(
       `Buscando usuários deletados ANTES de: ${deletionDate.toISOString()}`,
@@ -65,10 +75,17 @@ export class UserCleanupCron {
       await this.usersRepository.findExpiredForHardDelete(deletionDate);
 
     for (const user of usersToDelete) {
-      await this.usersRepository.hardDelete(user.id);
-      this.logger.log(
-        `Utilizador ${user.id} (${user.email}) eliminado permanentemente do sistema.`,
-      );
+      try {
+        await this.usersRepository.hardDelete(user.id);
+        this.logger.log(
+          `Utilizador ${user.id} (${user.email}) eliminado permanentemente do sistema.`,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Falha ao eliminar permanentemente o utilizador ${user.id} (${user.email}):`,
+          error,
+        );
+      }
     }
   }
 }

@@ -30,6 +30,7 @@ describe('CreateOrderUseCase', () => {
 
  const mockStripeService = {
   createCheckoutSession: jest.fn(),
+  expireCheckoutSession: jest.fn(),
  };
 
  const mockDataSource = {
@@ -160,7 +161,7 @@ describe('CreateOrderUseCase', () => {
    expect(mockStripeService.createCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('deve executar a compensação e lançar InternalServerErrorException se o Stripe falhar', async () => {
+  it('deve executar a compensação em transação e lançar InternalServerErrorException se o Stripe falhar', async () => {
    mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(mockTicketType);
    mockOrdersRepository.createOrder.mockResolvedValueOnce({ id: 'order-1' });
 
@@ -172,17 +173,79 @@ describe('CreateOrderUseCase', () => {
    await expect(useCase.execute(userId, dto)).rejects.toThrow(InternalServerErrorException);
 
    expect(errorSpy).toHaveBeenCalledWith('Erro no Stripe. Iniciando compensação...', stripeError);
+   expect(mockStripeService.expireCheckoutSession).not.toHaveBeenCalled();
+   expect(mockDataSource.transaction).toHaveBeenCalledTimes(2);
 
    expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
     dto.ticketTypeId,
     2,
-    mockDataSource.manager,
+    mockManager,
    );
 
    expect(mockOrdersRepository.updateStatus).toHaveBeenCalledWith(
     'order-1',
     OrderStatus.FAILED,
-    mockDataSource.manager,
+    mockManager,
+   );
+  });
+
+  it('deve tentar expirar a sessão no Stripe e compensar em transação se updateStripeData falhar', async () => {
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(mockTicketType);
+   mockOrdersRepository.createOrder.mockResolvedValueOnce({ id: 'order-1' });
+   mockStripeService.createCheckoutSession.mockResolvedValueOnce({
+    id: 'sess_created',
+    url: 'https://stripe.com/pay',
+   });
+   mockOrdersRepository.updateStripeData.mockRejectedValueOnce(
+    new Error('DB update failed'),
+   );
+   mockStripeService.expireCheckoutSession.mockResolvedValueOnce(undefined);
+
+   await expect(useCase.execute(userId, dto)).rejects.toThrow(InternalServerErrorException);
+
+   expect(mockStripeService.expireCheckoutSession).toHaveBeenCalledWith('sess_created');
+   expect(mockDataSource.transaction).toHaveBeenCalledTimes(2);
+   expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
+    dto.ticketTypeId,
+    2,
+    mockManager,
+   );
+   expect(mockOrdersRepository.updateStatus).toHaveBeenCalledWith(
+    'order-1',
+    OrderStatus.FAILED,
+    mockManager,
+   );
+  });
+
+  it('deve logar warning e continuar a compensação se expireCheckoutSession falhar após erro em updateStripeData', async () => {
+   mockTicketTypesRepository.findByIdWithEvent.mockResolvedValueOnce(mockTicketType);
+   mockOrdersRepository.createOrder.mockResolvedValueOnce({ id: 'order-1' });
+   mockStripeService.createCheckoutSession.mockResolvedValueOnce({
+    id: 'sess_created',
+    url: 'https://stripe.com/pay',
+   });
+   mockOrdersRepository.updateStripeData.mockRejectedValueOnce(
+    new Error('DB update failed'),
+   );
+   mockStripeService.expireCheckoutSession.mockRejectedValueOnce(
+    new Error('Stripe expire error'),
+   );
+   const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+
+   await expect(useCase.execute(userId, dto)).rejects.toThrow(InternalServerErrorException);
+
+   expect(warnSpy).toHaveBeenCalledWith(
+    'Não foi possível expirar a sessão Stripe sess_created do pedido order-1. Motivo: Stripe expire error',
+   );
+   expect(mockTicketTypesRepository.incrementStock).toHaveBeenCalledWith(
+    dto.ticketTypeId,
+    2,
+    mockManager,
+   );
+   expect(mockOrdersRepository.updateStatus).toHaveBeenCalledWith(
+    'order-1',
+    OrderStatus.FAILED,
+    mockManager,
    );
   });
  });

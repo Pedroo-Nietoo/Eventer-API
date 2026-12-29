@@ -1,8 +1,10 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 
 @Injectable()
 export class CacheService {
+  private readonly logger = new Logger(CacheService.name);
+
   constructor(@Inject('REDIS') private readonly redis: Redis) {}
 
   async get<T>(key: string): Promise<T | null> {
@@ -23,16 +25,28 @@ export class CacheService {
 
   async delByPattern(pattern: string): Promise<void> {
     const stream = this.redis.scanStream({ match: pattern, count: 100 });
+    const pendingDeletions: Promise<void>[] = [];
 
     stream.on('data', (keys: string[]) => {
       if (keys.length > 0) {
-        this.redis.del(...keys).catch(() => {});
+        const deletion = this.redis.del(...keys).then(
+          () => undefined,
+          (error: unknown) => {
+            this.logger.error(
+              `Erro ao deletar chaves do padrão "${pattern}" no Redis`,
+              error,
+            );
+          },
+        );
+        pendingDeletions.push(deletion);
       }
     });
 
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       stream.on('end', resolve);
       stream.on('error', reject);
     });
+
+    await Promise.all(pendingDeletions);
   }
 }
