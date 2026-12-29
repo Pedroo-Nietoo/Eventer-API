@@ -27,6 +27,14 @@
   "!**/infra/database/migrations/**"
  ],
  "coverageDirectory": "../coverage",
+ "coverageThreshold": {
+  "global": {
+   "statements": 90,
+   "branches": 75,
+   "functions": 90,
+   "lines": 90
+  }
+ },
  "testEnvironment": "node",
  "moduleNameMapper": {
   "^@services/(.*)$": "<rootDir>/services/$1",

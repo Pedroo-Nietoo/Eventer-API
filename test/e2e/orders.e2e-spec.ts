@@ -56,9 +56,7 @@ describe('OrdersController (e2e)', () => {
 
     dataSource = app.get<DataSource>(getDataSourceToken());
 
-    try {
-      await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events", "users" CASCADE;');
-    } catch (e) { }
+    await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events", "users" CASCADE;');
 
     const uniqueSuffix = Date.now().toString() + Math.random().toString(36).substring(2, 7);
 
@@ -111,9 +109,7 @@ describe('OrdersController (e2e)', () => {
   });
 
   beforeEach(async () => {
-    try {
-      await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events" CASCADE;');
-    } catch (e) { }
+    await dataSource.query('TRUNCATE TABLE "orders", "tickets", "ticket_types", "events" CASCADE;');
 
     const uniqueSuffix = Date.now().toString() + Math.floor(Math.random() * 1000).toString();
 
