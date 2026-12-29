@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { CreateTicketDto } from '@tickets/dto/create-ticket.dto';
 import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
 import { TicketType } from '@ticket-types/entities/ticket-type.entity';
@@ -18,6 +18,34 @@ import { DatabaseError } from '@common/interfaces/database-error.interface';
 import { UserRole } from '@common/enums/role.enum';
 import { TicketTypesRepository } from '@ticket-types/repository/ticket-type.repository';
 import { CacheService } from '@infra/redis/services/cache.service';
+
+export interface TicketEmailPayload {
+  ticketId: string;
+  token: string;
+  attendeeName: string;
+}
+
+export interface CreateTicketOptions {
+  /** Pula o decremento de estoque quando o pedido já reservou as unidades. */
+  skipStockDecrement?: boolean;
+  /** EntityManager de uma transação externa controlada pelo caller. */
+  manager?: EntityManager;
+  /** Adia invalidação de cache e envio de e-mail para após o commit externo. */
+  deferSideEffects?: boolean;
+}
+
+export interface CreateTicketWithinTransactionResult {
+  tickets: TicketResponseDto[];
+  tokensMapping: TicketEmailPayload[];
+  eventId: string;
+  ticketTypeId: string;
+}
+
+interface IssueTicketsResult {
+  savedTickets: Ticket[];
+  tokensMapping: TicketEmailPayload[];
+  eventId: string;
+}
 
 @Injectable()
 export class CreateTicketUseCase {
@@ -38,93 +66,222 @@ export class CreateTicketUseCase {
     attendees: string[] = [],
     issuerId?: string,
     issuerRole?: UserRole,
+    options: CreateTicketOptions = {},
   ): Promise<TicketResponseDto[]> {
+    if (options.manager) {
+      const result = await this.runWithErrorMapping(() =>
+        this.issueTicketsWithManager(
+          options.manager!,
+          dto,
+          userId,
+          quantity,
+          attendees,
+          issuerId,
+          issuerRole,
+          options,
+        ),
+      );
+
+      if (!options.deferSideEffects) {
+        await this.dispatchPostCommitSideEffects(
+          dto.ticketTypeId,
+          result.eventId,
+          result.tokensMapping,
+        );
+      }
+
+      return result.savedTickets.map((ticket) =>
+        TicketMapper.toResponse(ticket),
+      );
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
-    let savedTickets: Ticket[] = [];
-    const tokensMapping: {
-      ticketId: string;
-      token: string;
-      attendeeName: string;
-    }[] = [];
+    let result: IssueTicketsResult;
 
     try {
-      const ticketType = await queryRunner.manager.findOne(TicketType, {
-        where: { id: dto.ticketTypeId },
-        relations: { event: true },
-        select: {
-          id: true,
-          price: true,
-          event: { id: true, organizerId: true, slug: true },
-        },
-      });
+      result = await this.runWithErrorMapping(() =>
+        this.issueTicketsWithManager(
+          queryRunner.manager,
+          dto,
+          userId,
+          quantity,
+          attendees,
+          issuerId,
+          issuerRole,
+          options,
+        ),
+      );
 
-      if (!ticketType) {
-        throw new NotFoundException(
-          'O lote de ingressos informado não existe.',
+      await queryRunner.commitTransaction();
+    } catch (error: unknown) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+
+    if (!options.deferSideEffects) {
+      await this.dispatchPostCommitSideEffects(
+        dto.ticketTypeId,
+        result.eventId,
+        result.tokensMapping,
+      );
+    }
+
+    return result.savedTickets.map((ticket) => TicketMapper.toResponse(ticket));
+  }
+
+  /**
+   * Emite ingressos participando de uma transação já aberta pelo caller.
+   * Não gerencia commit/rollback/release e não dispara efeitos colaterais
+   * (cache/e-mail); retorna os metadados para disparo pós-commit.
+   */
+  async executeWithinTransaction(
+    dto: CreateTicketDto,
+    userId: string,
+    quantity: number,
+    attendees: string[],
+    manager: EntityManager,
+    options: Omit<CreateTicketOptions, 'manager'> = {},
+    issuerId?: string,
+    issuerRole?: UserRole,
+  ): Promise<CreateTicketWithinTransactionResult> {
+    const result = await this.runWithErrorMapping(() =>
+      this.issueTicketsWithManager(
+        manager,
+        dto,
+        userId,
+        quantity,
+        attendees,
+        issuerId,
+        issuerRole,
+        { ...options, deferSideEffects: true },
+      ),
+    );
+
+    return {
+      tickets: result.savedTickets.map((ticket) =>
+        TicketMapper.toResponse(ticket),
+      ),
+      tokensMapping: result.tokensMapping,
+      eventId: result.eventId,
+      ticketTypeId: dto.ticketTypeId,
+    };
+  }
+
+  /**
+   * Executa invalidação de cache e enfileiramento de e-mails após o commit.
+   */
+  async dispatchPostCommitSideEffects(
+    ticketTypeId: string,
+    eventId: string,
+    tokensMapping: TicketEmailPayload[],
+  ): Promise<void> {
+    try {
+      await Promise.all([
+        this.cacheService.del(`ticket-types:id:${ticketTypeId}`),
+        this.cacheService.delByPattern('ticket-types:list:*'),
+        this.cacheService.del(`events:id:${eventId}`),
+        this.cacheService.delByPattern('events:list:*'),
+      ]);
+    } catch (cacheError) {
+      this.logger.warn(
+        `Falha ao invalidar cache após emissão de ingressos (lote ${ticketTypeId}):`,
+        cacheError,
+      );
+    }
+
+    await this.dispatchTicketEmailUseCase.execute(tokensMapping);
+  }
+
+  private async issueTicketsWithManager(
+    manager: EntityManager,
+    dto: CreateTicketDto,
+    userId: string,
+    quantity: number,
+    attendees: string[],
+    issuerId: string | undefined,
+    issuerRole: UserRole | undefined,
+    options: CreateTicketOptions,
+  ): Promise<IssueTicketsResult> {
+    const ticketType = await manager.findOne(TicketType, {
+      where: { id: dto.ticketTypeId },
+      relations: { event: true },
+      select: {
+        id: true,
+        price: true,
+        event: { id: true, organizerId: true, slug: true },
+      },
+    });
+
+    if (!ticketType) {
+      throw new NotFoundException('O lote de ingressos informado não existe.');
+    }
+
+    if (dto.eventId !== ticketType.event.id) {
+      throw new BadRequestException(
+        'O evento informado não corresponde ao lote de ingressos selecionado.',
+      );
+    }
+
+    if (issuerId && issuerRole !== UserRole.ADMIN) {
+      if (ticketType.event.organizerId !== issuerId) {
+        throw new ForbiddenException(
+          'Você não tem permissão para emitir ingressos avulsos para este evento.',
         );
       }
+    }
 
+    if (!options.skipStockDecrement) {
       await this.ticketTypesRepository.decrementStock(
         dto.ticketTypeId,
         quantity,
-        queryRunner.manager,
+        manager,
       );
+    }
 
-      if (dto.eventId !== ticketType.event.id) {
-        throw new BadRequestException(
-          'O evento informado não corresponde ao lote de ingressos selecionado.',
-        );
-      }
+    const ticketsToCreate: Ticket[] = [];
+    const tokensMapping: TicketEmailPayload[] = [];
 
-      if (issuerId && issuerRole !== UserRole.ADMIN) {
-        if (ticketType.event.organizerId !== issuerId) {
-          throw new ForbiddenException(
-            'Você não tem permissão para emitir ingressos avulsos para este evento.',
-          );
-        }
-      }
+    for (let i = 0; i < quantity; i++) {
+      const generated = this.generateTicketTokenService.execute();
+      const attendeeName = attendees[i] || 'Não Informado';
 
-      const ticketsToCreate: Ticket[] = [];
+      tokensMapping.push({
+        ticketId: generated.ticketId,
+        token: generated.token,
+        attendeeName,
+      });
 
-      for (let i = 0; i < quantity; i++) {
-        const generated = this.generateTicketTokenService.execute();
-        const attendeeName = attendees[i] || 'Não Informado';
-
-        tokensMapping.push({
-          ticketId: generated.ticketId,
-          token: generated.token,
+      ticketsToCreate.push(
+        manager.create(Ticket, {
+          id: generated.ticketId,
+          qrCode: generated.token,
+          status: TicketStatus.VALID,
+          purchasePrice: ticketType.price,
+          user: { id: userId },
+          ticketType: { id: dto.ticketTypeId },
           attendeeName,
-        });
+        }),
+      );
+    }
 
-        ticketsToCreate.push(
-          queryRunner.manager.create(Ticket, {
-            id: generated.ticketId,
-            qrCode: generated.token,
-            status: TicketStatus.VALID,
-            purchasePrice: ticketType.price,
-            user: { id: userId },
-            ticketType: { id: dto.ticketTypeId },
-            attendeeName,
-          }),
-        );
-      }
+    const savedTickets = await manager.save(ticketsToCreate);
 
-      savedTickets = await queryRunner.manager.save(ticketsToCreate);
+    return {
+      savedTickets,
+      tokensMapping,
+      eventId: ticketType.event.id,
+    };
+  }
 
-      await queryRunner.commitTransaction();
-
-      await Promise.all([
-        this.cacheService.del(`ticket-types:id:${dto.ticketTypeId}`),
-        this.cacheService.delByPattern('ticket-types:list:*'),
-        this.cacheService.del(`events:id:${ticketType.event.id}`),
-        this.cacheService.delByPattern('events:list:*'),
-      ]);
+  private async runWithErrorMapping<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
     } catch (error: unknown) {
-      await queryRunner.rollbackTransaction();
-
       if (
         error instanceof BadRequestException ||
         error instanceof NotFoundException ||
@@ -153,12 +310,6 @@ export class CreateTicketUseCase {
       throw new InternalServerErrorException(
         'Ocorreu um erro interno ao processar a emissão do ingresso.',
       );
-    } finally {
-      await queryRunner.release();
     }
-
-    await this.dispatchTicketEmailUseCase.execute(tokensMapping);
-
-    return savedTickets.map((ticket) => TicketMapper.toResponse(ticket));
   }
 }
