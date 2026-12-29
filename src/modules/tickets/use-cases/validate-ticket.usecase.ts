@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { TicketStatus } from '@tickets/entities/ticket.entity';
+import { DataSource } from 'typeorm';
+import { Ticket, TicketStatus } from '@tickets/entities/ticket.entity';
 import { TicketsRepository } from '@tickets/repository/ticket.repository';
 import { ValidateTicketResponseDto } from '@tickets/dto/validate-ticket-response.dto';
 import { UserRole } from '@common/enums/role.enum';
@@ -12,7 +14,10 @@ import { Event } from '@events/entities/event.entity';
 
 @Injectable()
 export class ValidateTicketUseCase {
-  constructor(private readonly ticketsRepository: TicketsRepository) {}
+  constructor(
+    private readonly ticketsRepository: TicketsRepository,
+    private readonly dataSource: DataSource,
+  ) {}
 
   async execute(
     qrCodeString: string,
@@ -47,8 +52,19 @@ export class ValidateTicketUseCase {
       );
     }
 
-    ticket.status = TicketStatus.USED;
-    await this.ticketsRepository.save(ticket);
+    // Atualização condicional atômica para impedir dupla validação concorrente
+    const result = await this.dataSource
+      .getRepository(Ticket)
+      .update(
+        { id: ticket.id, status: TicketStatus.VALID },
+        { status: TicketStatus.USED },
+      );
+
+    if (!result.affected) {
+      throw new ConflictException(
+        'Este ingresso já foi utilizado ou cancelado.',
+      );
+    }
 
     return {
       success: true,
