@@ -1,0 +1,38 @@
+# Dependencies & build output
+node_modules
+dist
+build
+
+# Git & editor
+.git
+.gitignore
+.github
+.vscode
+.idea
+.husky
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Tests & coverage
+coverage
+test
+jest.config.json
+
+# Logs & caches
+*.log
+npm-debug.log*
+.cache
+.eslintcache
+
+# Documentation & misc
+docs
+README.md
+TODO.md
+LICENSE
+docker-compose.yml
+Dockerfile
+.dockerignore

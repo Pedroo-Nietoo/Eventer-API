@@ -12,12 +12,20 @@ entity User {
 entity Event {
   id: uuid
   organizer_id: uuid
+  slug: varchar
   title: varchar
+  description: text
+  coverImageUrl: varchar
+  is_age_restricted: boolean
+  requires_document: boolean
   event_start_date: timestamp
   event_end_date: timestamp
   location_name: varchar
   address: text
-  location: point
+  location: geography(Point, 4326)
+  created_at: timestamp
+  updated_at: timestamp
+  deleted_at: timestamp
 }
 
 entity TicketType {
@@ -44,10 +52,15 @@ entity Order {
   user_id: uuid
   ticket_type_id: uuid
   stripe_session_id: varchar
+  checkoutUrl: varchar
   status: enum
   quantity: int
   attendee_names: text[]
+  unit_price: decimal
   total_price: decimal
+  created_at: timestamptz
+  updated_at: timestamp
+  deleted_at: timestamp
 }
 
 User ||--o{ Event : "organiza"

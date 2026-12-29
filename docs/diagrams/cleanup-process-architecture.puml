@@ -12,7 +12,7 @@ package "Regras de Limpeza" #eafaf1 {
 }
 
 package "Acesso a Dados (TypeORM)" #fef9e7 {
-  [OrdersRepository] as OrderRepo
+  [DataSource] as DS
   [TicketTypesRepository] as TicketRepo
 }
 
@@ -21,7 +21,7 @@ package "Gateway Externo" #fdf2e9 {
 }
 
 Cron --> Service : "Dispara a cada 5m"
-Service --> OrderRepo : "1. Busca pedidos PENDING > 15m\n2. Atualiza para EXPIRED"
+Service --> DS : "1. Busca pedidos PENDING > 15m\n2. Atualiza para EXPIRED em transação"
 Service --> TicketRepo : "3. Devolve ingressos (incrementStock)"
 Service --> Stripe : "4. Cancela sessão ativa"
 
